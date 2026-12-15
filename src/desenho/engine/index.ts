@@ -1,0 +1,7 @@
+export { registry } from '@/engine/registry'
+export { historyManager } from '@/engine/history'
+export { persistenceBridge } from '@/engine/persistence'
+export { quantifyAll, lineFromCatalog } from '@/engine/quantify'
+export { snapWorldToGrid, getSnapStep, snapPoint2 } from '@/engine/snap'
+export type * from '@/engine/types'
+export { FUTURE_EXTENSIONS } from '@/engine/future'

@@ -13,7 +13,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { restrictToVerticalAxis, snapCenterToCursor } from '@dnd-kit/modifiers';
 import {
   FaPlus, FaTrash, FaSave, FaEdit, FaSync,
-  FaChartBar, FaChartPie, FaFilePdf, FaCalculator, FaFileExcel, FaArrowLeft, FaGripVertical,
+  FaChartBar, FaChartPie, FaDraftingCompass, FaFilePdf, FaCalculator, FaFileExcel, FaArrowLeft, FaGripVertical,
   FaChevronDown, FaChevronRight, FaCodeBranch
 } from 'react-icons/fa';
 import { Pie } from 'react-chartjs-2';
@@ -836,6 +836,14 @@ export default function EapWorkspace(props) {
           )}
         </div>
         <div className="eap-toolbar-group">
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={() => (sairDaEap || navigate)(`/orcamentos/${orcamentoId}/desenho`)}
+            title="Desenhar a obra em 3D; o que for desenhado entra neste orçamento"
+          >
+            <FaDraftingCompass className="me-1" /> Desenho
+          </Button>
           <Button
             variant="outline-secondary"
             size="sm"

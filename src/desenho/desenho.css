@@ -1,0 +1,88 @@
+/*
+ * Estilos do editor de desenho. Todo seletor daqui é prefixado com .desenho-root (ver
+ * vite.config.mjs), classe que o <body> só tem enquanto a aba Desenho está aberta: as telas
+ * em Bootstrap não são afetadas. Utilitários com !important em camada vencem os do Bootstrap.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+/* preflight fora de camada, para vencer o reboot do Bootstrap dentro do editor */
+@import 'tailwindcss/preflight.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none) important;
+@source './';
+
+.desenho-root {
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-border: #e8eaed;
+  --color-text: #1a1d23;
+  --color-text-muted: #6b7280;
+  --color-accent: #2563eb;
+  --color-accent-soft: #eff6ff;
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
+  --color-grid-dot: #1a1d23;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-display: 'Instrument Sans', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --shadow-sm: 0 1px 2px rgba(26, 29, 35, 0.04);
+  --shadow-md: 0 4px 16px rgba(26, 29, 35, 0.06);
+  --transition: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c4c9d2;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media print {
+  #root {
+    display: none;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+}
