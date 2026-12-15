@@ -35,7 +35,8 @@
     "convert-seinfra": "node scripts/convert-seinfra.js",
     "convert-composicoes-seinfra": "node scripts/convert-composicoes-seinfra.js",
     "typecheck": "tsc -p tsconfig.json",
-    "test:desenho": "node --test \"src/desenho/**/*.test.ts\""
+    "test:desenho": "node --test \"src/desenho/**/*.test.ts\"",
+    "mapa:desenho": "node scripts/mapa-composicoes.mjs"
   },
   "engines": {
     "node": "24.x"
