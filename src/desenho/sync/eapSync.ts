@@ -19,6 +19,10 @@ export interface LinhaDesenho {
   quantidade: number
   /** Por que essa quantidade (o "porquê" do desenho) */
   motivo?: string
+  /** Nome do serviço no desenho, para as mensagens quando não há composição */
+  descricao?: string
+  /** Unidade do serviço no desenho */
+  unidade?: string
 }
 
 /** Composição do catálogo da empresa (coleção `composicoes` do Orça Obra). */
@@ -56,8 +60,9 @@ export interface ComposicaoEap {
 }
 
 export interface PacoteEap {
-  uid: string
+  /** As linhas da EAP apontam para o pacote por este id */
   id?: string
+  uid?: string
   nome: string
   ordem: number
   grupos: unknown[]
@@ -98,8 +103,22 @@ export interface Pendencia {
   mensagem: string
 }
 
+/** Uma mudança que a aplicação vai fazer na EAP (para o resumo antes de confirmar). */
+export interface Mudanca {
+  tipo: 'incluida' | 'atualizada' | 'retirada'
+  pacote: string
+  codigo: string
+  nome: string
+  unidade: string
+  /** Quantidade antes (0 quando é nova) */
+  de: number
+  /** Quantidade depois (0 quando sai) */
+  para: number
+}
+
 export interface ResultadoSync {
   orcamento: OrcamentoEap
+  mudancas: Mudanca[]
   /** Linhas do desenho sem composição no catálogo da empresa (não entraram) */
   semComposicao: LinhaDesenho[]
   /** Tudo do desenho que não está igual na EAP */
@@ -145,6 +164,9 @@ export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho
   const vinculos: Record<string, VinculoDesenho> = { ...(orcamento.desenhoVinculos ?? {}) }
   const semComposicao: LinhaDesenho[] = []
   const resumo = { incluidas: 0, atualizadas: 0, retiradas: 0, editadas: 0, removidasAMao: 0 }
+  const mudancas: Mudanca[] = []
+  const idDoPacote = (p: PacoteEap) => p.id ?? p.uid ?? ''
+  const nomeDoPacote = (pacoteId: string) => pacotes.find((p) => idDoPacote(p) === pacoteId)?.nome ?? ''
 
   const linhaDaChave = new Map<string, ComposicaoEap>()
   for (const c of composicoes) if (c.origemDesenho) linhaDaChave.set(c.origemDesenho, c)
@@ -172,13 +194,21 @@ export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho
       resumo.retiradas++
     }
   }
-  if (sair.size) composicoes = composicoes.filter((c) => !(c.origemDesenho && sair.has(c.origemDesenho)))
+  if (sair.size) {
+    for (const c of composicoes) {
+      if (c.origemDesenho && sair.has(c.origemDesenho)) {
+        mudancas.push({ tipo: 'retirada', pacote: nomeDoPacote(c.pacoteId), codigo: c.codigo, nome: c.nome, unidade: c.unidade, de: Number(c.quantidade) || 0, para: 0 })
+      }
+    }
+    composicoes = composicoes.filter((c) => !(c.origemDesenho && sair.has(c.origemDesenho)))
+  }
 
   // 3. O que o desenho pede: atualizar as ligadas, incluir as novas.
   const pacoteDoNome = (nome: string) => {
     const achado = pacotes.find((p) => p.nome.trim().toLowerCase() === nome.trim().toLowerCase())
     if (achado) return achado
-    const novo: PacoteEap = { uid: novoId('pacote'), nome, ordem: pacotes.length, grupos: [] }
+    const id = novoId('pacote')
+    const novo: PacoteEap = { id, uid: id, nome, ordem: pacotes.length, grupos: [] }
     pacotes.push(novo)
     return novo
   }
@@ -194,14 +224,21 @@ export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho
     const custoUnitario = Number(cat.valorTotal) || 0
     const existente = composicoes.find((c) => c.origemDesenho === chave)
     if (existente) {
-      if (Math.abs(existente.quantidade - pedida.quantidade) > EPS) resumo.atualizadas++
+      if (Math.abs(existente.quantidade - pedida.quantidade) > EPS) {
+        resumo.atualizadas++
+        mudancas.push({
+          tipo: 'atualizada', pacote: nomeDoPacote(existente.pacoteId), codigo: existente.codigo, nome: existente.nome,
+          unidade: existente.unidade, de: existente.quantidade, para: pedida.quantidade,
+        })
+      }
       existente.quantidade = pedida.quantidade
       existente.custoTotal = arred(pedida.quantidade * (existente.custoUnitario || 0))
       existente.quantidadeFormula = null
       existente.motivoDesenho = pedida.motivo
     } else {
       const pacote = pacoteDoNome(pedida.pacote)
-      const irmas = composicoes.filter((c) => c.pacoteId === pacote.uid && !c.grupoId && !c.subgrupoId)
+      const pacoteId = idDoPacote(pacote)
+      const irmas = composicoes.filter((c) => c.pacoteId === pacoteId && !c.grupoId && !c.subgrupoId)
       composicoes.push({
         uid: novoId('comp'),
         composicaoId: cat.id,
@@ -212,7 +249,7 @@ export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho
         custoUnitario,
         custoTotal: arred(pedida.quantidade * custoUnitario),
         insumos: cat.insumos ?? [],
-        pacoteId: pacote.uid,
+        pacoteId,
         grupoId: null,
         subgrupoId: null,
         ordem: irmas.length,
@@ -220,12 +257,13 @@ export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho
         motivoDesenho: pedida.motivo,
       })
       resumo.incluidas++
+      mudancas.push({ tipo: 'incluida', pacote: pacote.nome, codigo: cat.codigo ?? '', nome: cat.nome, unidade: cat.unidade, de: 0, para: pedida.quantidade })
     }
     vinculos[chave] = { status: 'ligada', quantidadeGerada: pedida.quantidade, composicaoId: cat.id }
   }
 
   const pendencias = listarPendencias(pedidas, composicoes, vinculos, porCodigo)
-  return { orcamento: { ...orcamento, pacotes, composicoes, desenhoVinculos: vinculos }, semComposicao, pendencias, resumo }
+  return { orcamento: { ...orcamento, pacotes, composicoes, desenhoVinculos: vinculos }, mudancas, semComposicao, pendencias, resumo }
 }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
@@ -244,7 +282,9 @@ function listarPendencias(
     if (!cat && v?.status !== 'editada') {
       out.push({
         chave, linha, tipo: 'sem_composicao', quantidadeEap: 0,
-        mensagem: `${linha.codigo} (${fmt(linha.quantidade)}) não está no catálogo de composições da empresa e não entrou na EAP`,
+        mensagem: linha.descricao
+          ? `${linha.descricao} (${fmt(linha.quantidade)} ${linha.unidade ?? ''}): ${linha.codigo} não está no catálogo de composições da empresa e não entrou na EAP`.replace(' )', ')')
+          : `${linha.codigo} (${fmt(linha.quantidade)}) não está no catálogo de composições da empresa e não entrou na EAP`,
       })
     } else if (v?.status === 'removida') {
       out.push({

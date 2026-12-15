@@ -77,7 +77,7 @@ test('linha incluída à mão nunca é tocada', () => {
   const a = sincronizarDesenho(vazio(), [{ codigo: 'C0001', pacote: 'Canteiro', quantidade: 10 }], catalogo).orcamento
   a.composicoes!.push({
     uid: 'manual_1', composicaoId: 'cat_outro', codigo: 'C0003', nome: 'OUTRO SERVIÇO', unidade: 'M2',
-    quantidade: 7, custoUnitario: 10, custoTotal: 70, insumos: [], pacoteId: a.pacotes![0].uid,
+    quantidade: 7, custoUnitario: 10, custoTotal: 70, insumos: [], pacoteId: a.pacotes![0].id!,
     grupoId: null, subgrupoId: null, ordem: 1,
   })
   const b = sincronizarDesenho(a, [], catalogo)
@@ -102,8 +102,25 @@ test('serviço sem composição no catálogo não entra e fica pendente', () => 
 })
 
 test('usa o pacote que já existe na EAP, pelo nome', () => {
-  const o: OrcamentoEap = { pacotes: [{ uid: 'p1', nome: 'CANTEIRO', ordem: 0, grupos: [] }], composicoes: [] }
+  const o: OrcamentoEap = { pacotes: [{ id: 'p1', nome: 'CANTEIRO', ordem: 0, grupos: [] }], composicoes: [] }
   const r = sincronizarDesenho(o, [{ codigo: 'C0001', pacote: 'Canteiro', quantidade: 1 }], catalogo)
   assert.equal(r.orcamento.pacotes!.length, 1)
   assert.equal(r.orcamento.composicoes![0].pacoteId, 'p1')
+})
+
+test('pacote novo ganha id e as linhas apontam para ele; o resumo lista as mudanças', () => {
+  const r = sincronizarDesenho(vazio(), [{ codigo: 'C0001', pacote: 'Canteiro', quantidade: 2 }], catalogo)
+  const p = r.orcamento.pacotes![0]
+  assert.ok(p.id)
+  assert.equal(r.orcamento.composicoes![0].pacoteId, p.id)
+  assert.deepEqual(r.mudancas.map((m) => [m.tipo, m.pacote, m.de, m.para]), [['incluida', 'Canteiro', 0, 2]])
+  const b = sincronizarDesenho(r.orcamento, [{ codigo: 'C0001', pacote: 'Canteiro', quantidade: 5 }], catalogo)
+  assert.deepEqual(b.mudancas.map((m) => [m.tipo, m.de, m.para]), [['atualizada', 2, 5]])
+  const c = sincronizarDesenho(b.orcamento, [], catalogo)
+  assert.deepEqual(c.mudancas.map((m) => [m.tipo, m.pacote, m.de, m.para]), [['retirada', 'Canteiro', 5, 0]])
+})
+
+test('pendência sem composição usa o nome do serviço no desenho', () => {
+  const r = sincronizarDesenho(vazio(), [{ codigo: '01.007.002', pacote: 'Canteiro', quantidade: 2, descricao: 'Locação de container 40 pés', unidade: 'mês' }], catalogo)
+  assert.match(r.pendencias[0].mensagem, /^Locação de container 40 pés \(2 mês\): 01\.007\.002 não está no catálogo/)
 })

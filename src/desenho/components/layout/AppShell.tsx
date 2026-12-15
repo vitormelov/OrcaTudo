@@ -8,6 +8,7 @@ import { useEditorShortcuts } from '@/hooks/useEditorShortcuts'
 import { useDimInputKeys } from '@/modules/dimInput'
 import { formatCurrency } from '@/utils/format'
 import { BudgetView } from '@/components/budget/BudgetView'
+import { AplicarNaEap } from '@/components/layout/AplicarNaEap'
 import type { WorkspaceId } from '@/types'
 
 const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
@@ -126,6 +127,7 @@ export function AppShell() {
           <PackageTabs />
           <AlertsChip />
         </div>
+        <AplicarNaEap />
         <div className={`flex shrink-0 items-center gap-3 ${inBudget ? 'invisible' : ''}`}>
           <span className="hidden font-[family-name:var(--font-display)] text-sm font-semibold tracking-tight xl:inline">
             Desenho

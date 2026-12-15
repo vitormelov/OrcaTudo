@@ -4,6 +4,7 @@ import { persistenceBridge } from '@/engine/persistence'
 import { projectService } from '@/services/projects'
 import { useEditorStore, type AuthUser } from '@/store/editorStore'
 import { registerAllModules } from '@/modules'
+import { EapBridgeContext, type EapBridge } from '@/sync/eapBridge'
 import './desenho.css'
 
 registerAllModules()
@@ -14,13 +15,15 @@ export interface DesenhoPageProps {
   nome: string
   cliente?: string
   user: AuthUser
+  /** Leitura e gravação da EAP, emprestadas pelo Orça Obra */
+  eap?: EapBridge
 }
 
 /**
  * Aba Desenho de um orçamento: the QuantificaBIM editor, full screen. Its styles only apply
  * while it is open (the `desenho-root` class on <body>), so the Bootstrap pages are untouched.
  */
-export default function DesenhoPage({ orcamentoId, nome, cliente, user }: DesenhoPageProps) {
+export default function DesenhoPage({ orcamentoId, nome, cliente, user, eap }: DesenhoPageProps) {
   const loadProject = useEditorStore((s) => s.loadProject)
   const clearProject = useEditorStore((s) => s.clearProject)
   const setUser = useEditorStore((s) => s.setUser)
@@ -70,7 +73,9 @@ export default function DesenhoPage({ orcamentoId, nome, cliente, user }: Desenh
       ) : error ? (
         <div className="flex h-full items-center justify-center text-sm text-[var(--color-danger)]">{error}</div>
       ) : (
-        <AppShell />
+        <EapBridgeContext.Provider value={eap ?? null}>
+          <AppShell />
+        </EapBridgeContext.Provider>
       )}
     </div>
   )

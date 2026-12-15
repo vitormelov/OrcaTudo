@@ -25,6 +25,7 @@ import {
 import { getContainerItems, handleEapDragEnd } from '../../utils/eapDnD';
 import { avaliarExpressaoMatematica, arredondarQuantidade } from '../../utils/mathExpr';
 import { formatRevisao as formatRevisaoUtil, getRevisao as getRevisaoUtil } from '../../utils/eapCopy';
+import { PendenciasDesenho, SeloDesenho } from './desenhoNaEap';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -263,6 +264,7 @@ export default function EapWorkspace(props) {
           </div>
           <div className="eap-desc">
             <strong>{comp.nome}</strong>
+            <SeloDesenho comp={comp} orcamento={orcamento} />
           </div>
           <div className="eap-col-un text-muted">{comp.unidade || '—'}</div>
           <div className="eap-col-num">
@@ -808,6 +810,12 @@ export default function EapWorkspace(props) {
           </div>
         </div>
       </div>
+
+      <PendenciasDesenho
+        orcamento={orcamento}
+        catalogoComposicoes={catalogoComposicoes}
+        onAbrirDesenho={() => (sairDaEap || navigate)(`/orcamentos/${orcamentoId}/desenho`)}
+      />
 
       <div className="eap-toolbar">
         <div className="eap-toolbar-group">
