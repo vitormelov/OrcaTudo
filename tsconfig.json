@@ -21,5 +21,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/desenho"]
+  "include": ["src/desenho"],
+  // testes rodam no Node (npm run test:desenho), fora da checagem do app
+  "exclude": ["src/desenho/**/*.test.ts"]
 }

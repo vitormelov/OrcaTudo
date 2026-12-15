@@ -34,7 +34,8 @@
     "preview": "vite preview",
     "convert-seinfra": "node scripts/convert-seinfra.js",
     "convert-composicoes-seinfra": "node scripts/convert-composicoes-seinfra.js",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:desenho": "node --test \"src/desenho/**/*.test.ts\""
   },
   "engines": {
     "node": "24.x"
