@@ -1,17 +1,14 @@
 /*
  * Quantidades do editor → linhas que o desenho pede à EAP.
  *
- * Cada serviço do desenho vira a composição certa do catálogo da empresa:
- *  1. se a empresa tem uma composição com o mesmo código do desenho, é ela
- *     (é assim que se cadastra uma composição própria para o desenho);
- *  2. senão, a composição SEINFRA do de-para (mapaComposicoes.ts), com o fator
- *     de unidade quando a unidade muda;
- *  3. senão, fica com o código do desenho e aparece como pendência.
+ * Cada serviço do desenho usa a composição que catalogoEmpresa.ts escolhe
+ * (a escolhida pela empresa, a de mesmo código, a SEINFRA do de-para), com o
+ * fator de unidade. Sem composição, fica com o código e aparece como pendência.
  *
  * Função pura: sem Firestore e sem React.
  */
-import type { ComposicaoCatalogo, LinhaDesenho } from './eapSync.ts'
-import { mapaDe } from './mapaComposicoes.ts'
+import type { LinhaDesenho } from './eapSync.ts'
+import { indexarCatalogo, resolverServico, type CatalogoEmpresa, type CatalogoIndexado } from './catalogoEmpresa.ts'
 
 /** O que o editor sabe de cada linha de quantidade (QuantityLineItem + pacote). */
 export interface ItemDesenho {
@@ -24,24 +21,22 @@ export interface ItemDesenho {
   pacote: string
 }
 
-const norm = (c: string) => c.trim().toUpperCase()
-
-export function linhasParaEap(itens: ItemDesenho[], catalogo: ComposicaoCatalogo[]): LinhaDesenho[] {
-  const daEmpresa = new Set(catalogo.filter((c) => c.codigo).map((c) => norm(c.codigo!)))
+export function linhasParaEap(itens: ItemDesenho[], catalogo: CatalogoEmpresa | CatalogoIndexado): LinhaDesenho[] {
+  const idx = 'porCodigo' in catalogo ? catalogo : indexarCatalogo(catalogo)
   const out: LinhaDesenho[] = []
   for (const it of itens) {
     if (!(it.quantity > 0)) continue
-    const base = { pacote: it.pacote, motivo: it.reason, descricao: it.description, unidade: it.unit }
-    if (daEmpresa.has(norm(it.code))) {
-      out.push({ ...base, codigo: it.code, quantidade: it.quantity })
-      continue
-    }
-    const m = mapaDe(it.code)
-    if (m?.seinfra) {
-      out.push({ ...base, codigo: m.seinfra, quantidade: it.quantity * (m.fator ?? 1) })
-      continue
-    }
-    out.push({ ...base, codigo: it.code, quantidade: it.quantity })
+    const r = resolverServico(it.code, idx)
+    out.push({
+      pacote: it.pacote,
+      motivo: it.reason,
+      descricao: it.description,
+      unidade: it.unit,
+      codigo: r.composicao ? r.composicao.codigo || r.composicao.id : r.codigo,
+      composicaoId: r.composicao?.id,
+      quantidade: it.quantity * r.fator,
+      seinfraParaImportar: r.seinfraParaImportar,
+    })
   }
   return out
 }

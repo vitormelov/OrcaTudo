@@ -3,6 +3,7 @@ import { INSUMO_TYPE_LABELS } from '@/data/costCatalog'
 import { costCatalogService, type PricedCatalog } from '@/services/costCatalog'
 import type { InsumoType, QuantityLineItem } from '@/types'
 import { formatCurrency, formatNumber } from '@/utils/format'
+import { ComposicaoDoServico } from './TrocarComposicao'
 
 export const INSUMO_TYPE_STYLE: Record<InsumoType, string> = {
   material: 'bg-sky-50 text-sky-700',
@@ -69,6 +70,7 @@ export function CompositionRow({
         </div>
         <p className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(item.subtotal)}</p>
       </button>
+      <ComposicaoDoServico servico={item} resolucao={catalog.resolucoes?.get(item.code)} />
 
       {open && (
         <div className="border-t border-[var(--color-border)] px-3 py-2">

@@ -26,6 +26,7 @@ import {
   writeBatch
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { importarComposicaoSeinfra } from '../utils/seinfraImport';
 import { useAuth } from '../contexts/AuthContext';
 import { useEmpresa } from '../contexts/EmpresaContext';
 import { FaPlus, FaEdit, FaTrash, FaSearch, FaLayerGroup, FaBoxes, FaDatabase, FaTimes, FaCheck, FaCopy, FaSort, FaSortUp, FaSortDown } from 'react-icons/fa';
@@ -39,7 +40,10 @@ function Composicoes() {
   const [editingComposicao, setEditingComposicao] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
+  // ?busca=C3744 abre a tela já filtrada (link "editar composição" do desenho)
+  const [searchTerm, setSearchTerm] = useState(
+    () => new URLSearchParams(window.location.search).get('busca') || ''
+  );
   const [activeTab, setActiveTab] = useState('minhas');
   const [seinfraCatalog, setSeinfraCatalog] = useState([]);
   const [seinfraLoading, setSeinfraLoading] = useState(false);
@@ -212,91 +216,6 @@ function Composicoes() {
     setError('');
   };
 
-  const garantirInsumosSeinfra = async (itensSeinfra, insumosAtuais) => {
-    const byCodigo = new Map(
-      insumosAtuais
-        .filter((i) => i.codigo)
-        .map((i) => [String(i.codigo).toLowerCase(), i])
-    );
-    const byNome = new Map(
-      insumosAtuais
-        .filter((i) => i.nome)
-        .map((i) => [String(i.nome).trim().toLowerCase(), i])
-    );
-
-    const hojeStr = new Date().toISOString().split('T')[0];
-    const agora = new Date();
-    const criados = [];
-    const faltantes = [];
-
-    for (const item of itensSeinfra) {
-      const key = String(item.codigo).toLowerCase();
-      if (byCodigo.has(key)) continue;
-
-      const nomeKey = String(item.nome || '').trim().toLowerCase();
-      const existentePorNome = nomeKey ? byNome.get(nomeKey) : null;
-      if (existentePorNome) {
-        // Reutiliza o insumo com mesmo nome para não criar duplicata
-        byCodigo.set(key, existentePorNome);
-        continue;
-      }
-
-      faltantes.push(item);
-    }
-
-    // Criar insumos primeiro e preços depois.
-    // As regras do Firestore usam get(pai) na subcoleção precos;
-    // no mesmo batch o pai ainda não existe e a criação falha com permissions.
-    const CHUNK = 400;
-    for (let i = 0; i < faltantes.length; i += CHUNK) {
-      const slice = faltantes.slice(i, i + CHUNK);
-      const batchInsumos = writeBatch(db);
-      const refs = [];
-
-      slice.forEach((item) => {
-        const insumoRef = doc(collection(db, 'insumos'));
-        const data = {
-          codigo: item.codigo,
-          nome: item.nome,
-          categoria: item.categoria || 'Material',
-          unidade: item.unidade,
-          precoUnitario: parseFloat(item.precoUnitario) || 0,
-          data: hojeStr,
-          empresa: 'SEINFRA',
-          fonte: 'SEINFRA',
-          userId: currentUser.uid,
-          empresaId,
-          createdAt: agora,
-          updatedAt: agora
-        };
-        batchInsumos.set(insumoRef, data);
-        refs.push({ id: insumoRef.id, ...data });
-      });
-
-      await batchInsumos.commit();
-
-      const batchPrecos = writeBatch(db);
-      refs.forEach((r) => {
-        const precoRef = doc(collection(db, 'insumos', r.id, 'precos'));
-        batchPrecos.set(precoRef, {
-          preco: r.precoUnitario,
-          data: hojeStr,
-          empresa: 'SEINFRA',
-          createdAt: agora
-        });
-      });
-      await batchPrecos.commit();
-
-      refs.forEach((r) => {
-        byCodigo.set(String(r.codigo).toLowerCase(), r);
-        if (r.nome) byNome.set(String(r.nome).trim().toLowerCase(), r);
-        criados.push(r);
-      });
-    }
-
-    return { byCodigo, criados };
-  };
-
   const confirmarAdicionarSeinfra = async () => {
     if (!seinfraItem || !currentUser || !podeEditar) return;
     setAddingCodigo(seinfraItem.codigo);
@@ -312,50 +231,11 @@ function Composicoes() {
       }
 
       const insumosAtuais = insumos.length ? insumos : await fetchInsumos();
-      const { byCodigo, criados } = await garantirInsumosSeinfra(
-        seinfraItem.insumos || [],
-        insumosAtuais
-      );
-
-      const insumosComposicao = [];
-      const faltou = [];
-
-      (seinfraItem.insumos || []).forEach((item) => {
-        const found = byCodigo.get(String(item.codigo).toLowerCase());
-        if (!found) {
-          faltou.push(item.codigo);
-          return;
-        }
-        insumosComposicao.push({
-          insumoId: found.id,
-          quantidade: parseFloat(item.quantidade) || 0
-        });
-      });
-
-      if (faltou.length) {
-        throw new Error(`Não foi possível vincular os insumos: ${faltou.join(', ')}`);
-      }
-
-      const valorRecalc = insumosComposicao.reduce((sum, item) => {
-        const byId = [...byCodigo.values()].find((i) => i.id === item.insumoId);
-        return sum + (parseFloat(item.quantidade) || 0) * (byId?.precoUnitario || 0);
-      }, 0);
-
-      await addDoc(collection(db, 'composicoes'), {
-        codigo: seinfraItem.codigo,
-        nome: seinfraItem.nome,
-        unidade: seinfraItem.unidade,
-        insumos: insumosComposicao,
-        insumoIds: insumosComposicao.map((i) => i.insumoId),
-        valorTotal:
-          typeof seinfraItem.valorTotal === 'number' && seinfraItem.valorTotal > 0
-            ? seinfraItem.valorTotal
-            : valorRecalc,
-        empresa: 'SEINFRA',
-        fonte: 'SEINFRA',
-        userId: currentUser.uid,
+      const { criados } = await importarComposicaoSeinfra(db, {
+        item: seinfraItem,
+        insumosAtuais,
         empresaId,
-        createdAt: new Date()
+        userId: currentUser.uid
       });
 
       if (criados.length) {

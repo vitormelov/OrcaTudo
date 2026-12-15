@@ -1,5 +1,12 @@
 import { COMPOSICOES, INSUMOS } from '@/data/costCatalog'
 import type { BudgetSettings, Composicao, CostItem, Insumo } from '@/types'
+import {
+  insumosDaComposicao,
+  resolverServico,
+  tipoDoInsumo,
+  type CatalogoIndexado,
+  type Resolucao,
+} from '@/sync/catalogoEmpresa'
 
 export interface PricedInsumo extends Insumo {
   /** Catalog price before the project override */
@@ -13,6 +20,11 @@ export interface PricedCatalog {
   composicoes: Map<string, Composicao>
   /** Compositions as priced items — what quantity lines reference */
   items: CostItem[]
+  /**
+   * Dentro do Orça Obra: a composição da empresa que cada serviço do desenho usa.
+   * Serviço sem composição no catálogo fica com o preço estimado do editor.
+   */
+  resolucoes?: Map<string, Resolucao>
 }
 
 export interface BreakdownRow {
@@ -25,12 +37,20 @@ export interface BreakdownRow {
 
 const insumoByCode = new Map(INSUMOS.map((i) => [i.code, i]))
 
+/** Catálogo da empresa (Orça Obra), quando o editor roda dentro dele. */
+let empresa: CatalogoIndexado | null = null
+
 function unitPriceOf(comp: Composicao, insumos: Map<string, { price: number }>): number {
   return comp.items.reduce((acc, it) => acc + it.coef * (insumos.get(it.insumo)?.price ?? 0), 0)
 }
 
 /** Serviço de catálogo — hoje seed local; depois conecta à SEINFRA/SINAPI */
 export const costCatalogService = {
+  /** Passa a precificar pelo catálogo da empresa (ou volta ao catálogo do editor com null). */
+  setCatalogoEmpresa(idx: CatalogoIndexado | null) {
+    empresa = idx
+  },
+
   findInsumo(code: string): Insumo | undefined {
     return insumoByCode.get(code)
   },
@@ -52,11 +72,45 @@ export const costCatalogService = {
       unitPrice: unitPriceOf(comp, insumos),
       basePrice: unitPriceOf(comp, baseInsumos),
     }))
-    return { insumos, composicoes: new Map(COMPOSICOES.map((c) => [c.code, c])), items }
+    const composicoes = new Map(COMPOSICOES.map((c) => [c.code, c]))
+    if (!empresa) return { insumos, composicoes, items }
+
+    // Serviço com composição no catálogo da empresa: custa o que ela custa hoje.
+    const resolucoes = new Map<string, Resolucao>()
+    const daEmpresa = items.map((it) => {
+      const r = resolverServico(it.code, empresa!)
+      resolucoes.set(it.code, r)
+      if (!r.composicao) return it
+      const preco = r.custoUnitario * r.fator
+      return { ...it, origin: r.codigo || 'Empresa', unitPrice: preco, basePrice: preco }
+    })
+    return { insumos, composicoes, items: daEmpresa, resolucoes }
   },
 
   /** Insumos consumed by `quantity` units of a composition. */
   breakdown(code: string, quantity: number, catalog: PricedCatalog): BreakdownRow[] {
+    const r = catalog.resolucoes?.get(code)
+    if (r?.composicao && empresa) {
+      return insumosDaComposicao(r.composicao, empresa.insumosPorId).map(({ insumo, quantidade }) => {
+        const price = Number(insumo.precoUnitario) || 0
+        const coef = quantidade * r.fator
+        const q = coef * quantity
+        return {
+          insumo: {
+            code: insumo.codigo || insumo.id,
+            description: insumo.nome,
+            unit: insumo.unidade,
+            type: tipoDoInsumo(insumo.categoria),
+            price,
+            basePrice: price,
+            overridden: false,
+          },
+          coef,
+          quantity: q,
+          total: q * price,
+        }
+      })
+    }
     const comp = catalog.composicoes.get(code)
     if (!comp) return []
     return comp.items.flatMap((it) => {

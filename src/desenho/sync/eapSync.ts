@@ -23,6 +23,10 @@ export interface LinhaDesenho {
   descricao?: string
   /** Unidade do serviço no desenho */
   unidade?: string
+  /** Composição do catálogo escolhida para o serviço (vence o código) */
+  composicaoId?: string
+  /** Sem composição, mas o de-para aponta esta SEINFRA: dá para importar */
+  seinfraParaImportar?: string
 }
 
 /** Composição do catálogo da empresa (coleção `composicoes` do Orça Obra). */
@@ -147,6 +151,17 @@ export function agruparLinhas(linhas: LinhaDesenho[]): Map<string, LinhaDesenho>
   return out
 }
 
+/** A composição de uma linha: pela escolhida (id) e, senão, pelo código. */
+function acharNoCatalogo(catalogo: ComposicaoCatalogo[]) {
+  const porCodigo = new Map<string, ComposicaoCatalogo>()
+  const porId = new Map<string, ComposicaoCatalogo>()
+  for (const c of catalogo) {
+    porId.set(c.id, c)
+    if (c.codigo && !porCodigo.has(c.codigo.trim().toUpperCase())) porCodigo.set(c.codigo.trim().toUpperCase(), c)
+  }
+  return (l: LinhaDesenho) => (l.composicaoId && porId.get(l.composicaoId)) || porCodigo.get(l.codigo.trim().toUpperCase())
+}
+
 let seq = 0
 const novoId = (prefixo: string) => `${prefixo}_${Date.now()}_${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
@@ -155,8 +170,7 @@ const novoId = (prefixo: string) => `${prefixo}_${Date.now()}_${(seq++).toString
  * as linhas são achadas pelo código.
  */
 export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho[], catalogo: ComposicaoCatalogo[]): ResultadoSync {
-  const porCodigo = new Map<string, ComposicaoCatalogo>()
-  for (const c of catalogo) if (c.codigo) porCodigo.set(c.codigo.trim().toUpperCase(), c)
+  const acharCat = acharNoCatalogo(catalogo)
 
   const pedidas = agruparLinhas(linhas)
   const pacotes = (orcamento.pacotes ?? []).map((p) => ({ ...p }))
@@ -216,7 +230,7 @@ export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho
   for (const [chave, pedida] of pedidas) {
     const v = vinculos[chave]
     if (v && v.status !== 'ligada') continue // editada ou removida à mão: o manual vence
-    const cat = porCodigo.get(pedida.codigo.trim().toUpperCase())
+    const cat = acharCat(pedida)
     if (!cat) {
       semComposicao.push(pedida)
       continue
@@ -262,7 +276,7 @@ export function sincronizarDesenho(orcamento: OrcamentoEap, linhas: LinhaDesenho
     vinculos[chave] = { status: 'ligada', quantidadeGerada: pedida.quantidade, composicaoId: cat.id }
   }
 
-  const pendencias = listarPendencias(pedidas, composicoes, vinculos, porCodigo)
+  const pendencias = listarPendencias(pedidas, composicoes, vinculos, acharCat)
   return { orcamento: { ...orcamento, pacotes, composicoes, desenhoVinculos: vinculos }, mudancas, semComposicao, pendencias, resumo }
 }
 
@@ -272,11 +286,11 @@ function listarPendencias(
   pedidas: Map<string, LinhaDesenho>,
   composicoes: ComposicaoEap[],
   vinculos: Record<string, VinculoDesenho>,
-  porCodigo: Map<string, ComposicaoCatalogo>,
+  acharCat: (l: LinhaDesenho) => ComposicaoCatalogo | undefined,
 ): Pendencia[] {
   const out: Pendencia[] = []
   for (const [chave, linha] of pedidas) {
-    const cat = porCodigo.get(linha.codigo.trim().toUpperCase())
+    const cat = acharCat(linha)
     const un = cat?.unidade ?? ''
     const v = vinculos[chave]
     if (!cat && v?.status !== 'editada') {

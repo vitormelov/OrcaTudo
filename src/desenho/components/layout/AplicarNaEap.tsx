@@ -7,12 +7,15 @@ import { formatNumber } from '@/utils/format'
 import { assinaturaDesenho, linhasParaEap, type ItemDesenho } from '@/sync/desenhoParaEap'
 import { sincronizarDesenho, type Mudanca, type ResultadoSync } from '@/sync/eapSync'
 import { useEapBridge } from '@/sync/eapBridge'
+import { custoDaComposicao } from '@/sync/catalogoEmpresa'
+import { useCatalogoEmpresa } from '@/sync/catalogoEmpresaStore'
 
 type Estado =
   | { fase: 'fechado' }
   | { fase: 'carregando' }
   | { fase: 'erro'; mensagem: string }
-  | { fase: 'resumo'; resultado: ResultadoSync; bloqueio: string }
+  | { fase: 'resumo'; resultado: ResultadoSync; bloqueio: string; aviso?: string }
+  | { fase: 'importando'; resultado: ResultadoSync; bloqueio: string }
   | { fase: 'gravando'; resultado: ResultadoSync }
   | { fase: 'feito'; resultado: ResultadoSync }
 
@@ -46,12 +49,15 @@ export function AplicarNaEap() {
   const ultimaAplicada = aplicada ?? bridge.assinaturaAplicada
   const pendenteDeAplicar = assinatura !== ultimaAplicada && (assinatura !== '' || ultimaAplicada !== '')
 
-  const abrir = async () => {
+  const abrir = async (aviso?: string) => {
     setEstado({ fase: 'carregando' })
     try {
       const { orcamento, catalogo, bloqueio } = await bridge.carregar()
-      const resultado = sincronizarDesenho(orcamento, linhasParaEap(itens, catalogo), catalogo)
-      setEstado({ fase: 'resumo', resultado, bloqueio })
+      // O mesmo catálogo passa a precificar o desenho, com os preços de hoje.
+      const idx = useCatalogoEmpresa.getState().usar(catalogo)
+      const comPrecoDeHoje = catalogo.composicoes.map((c) => ({ ...c, valorTotal: custoDaComposicao(c, idx.insumosPorId) }))
+      const resultado = sincronizarDesenho(orcamento, linhasParaEap(itens, idx), comPrecoDeHoje)
+      setEstado({ fase: 'resumo', resultado, bloqueio, aviso })
     } catch (err) {
       console.error('[desenho] carregar EAP', err)
       setEstado({ fase: 'erro', mensagem: 'Não foi possível ler a EAP deste orçamento. Tente de novo.' })
@@ -70,13 +76,28 @@ export function AplicarNaEap() {
     }
   }
 
+  const importar = async (resultado: ResultadoSync, bloqueio: string, codigos: string[]) => {
+    setEstado({ fase: 'importando', resultado, bloqueio })
+    try {
+      const r = await bridge.importarSeinfra(codigos)
+      const n = r.importadas.length
+      const aviso =
+        (n === 1 ? '1 composição da SEINFRA entrou no catálogo da empresa.' : `${n} composições da SEINFRA entraram no catálogo da empresa.`) +
+        (r.naoAchadas.length ? ` Não achadas na SEINFRA: ${r.naoAchadas.join(', ')}.` : '')
+      await abrir(aviso)
+    } catch (err) {
+      console.error('[desenho] importar SEINFRA', err)
+      setEstado({ fase: 'erro', mensagem: 'Não foi possível importar da SEINFRA. Confira sua permissão e tente de novo.' })
+    }
+  }
+
   const fechar = () => setEstado({ fase: 'fechado' })
 
   return (
     <>
       <button
         type="button"
-        onClick={abrir}
+        onClick={() => abrir()}
         title={pendenteDeAplicar ? 'O desenho tem mudanças que ainda não estão na EAP' : 'A EAP está com o desenho atual'}
         className={`relative shrink-0 whitespace-nowrap rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium transition ${
           pendenteDeAplicar
@@ -96,7 +117,13 @@ export function AplicarNaEap() {
               className="flex max-h-[85vh] w-[640px] max-w-full flex-col rounded-[var(--radius-lg)] bg-white shadow-[var(--shadow-md)]"
               onClick={(e) => e.stopPropagation()}
             >
-              <Conteudo estado={estado} onConfirmar={confirmar} onFechar={fechar} />
+              <Conteudo
+                estado={estado}
+                podeImportar={bridge.podeEditar}
+                onConfirmar={confirmar}
+                onImportar={importar}
+                onFechar={fechar}
+              />
             </div>
           </div>,
           document.body,
@@ -107,11 +134,15 @@ export function AplicarNaEap() {
 
 function Conteudo({
   estado,
+  podeImportar,
   onConfirmar,
+  onImportar,
   onFechar,
 }: {
   estado: Exclude<Estado, { fase: 'fechado' }>
+  podeImportar: boolean
   onConfirmar: (r: ResultadoSync) => void
+  onImportar: (r: ResultadoSync, bloqueio: string, codigos: string[]) => void
   onFechar: () => void
 }) {
   if (estado.fase === 'carregando') return <p className="p-5 text-sm text-[var(--color-text-muted)]">Lendo a EAP e o catálogo…</p>
@@ -130,7 +161,16 @@ function Conteudo({
   // Sem linhas para mudar, ainda vale gravar as pendências para a EAP mostrar o aviso.
   const soPendencias = nada && r.pendencias.length > 0
   const feito = estado.fase === 'feito'
-  const bloqueio = estado.fase === 'resumo' ? estado.bloqueio : ''
+  const bloqueio = estado.fase === 'resumo' || estado.fase === 'importando' ? estado.bloqueio : ''
+  const aviso = estado.fase === 'resumo' ? estado.aviso : undefined
+  const importando = estado.fase === 'importando'
+  // Pendências sem composição cuja SEINFRA do de-para dá para trazer ao catálogo.
+  const importaveis = [
+    ...new Set(
+      r.pendencias.flatMap((p) => (p.tipo === 'sem_composicao' && p.linha.seinfraParaImportar ? [p.linha.seinfraParaImportar] : [])),
+    ),
+  ]
+  const semSeinfra = r.pendencias.some((p) => p.tipo === 'sem_composicao' && !p.linha.seinfraParaImportar)
 
   return (
     <>
@@ -157,6 +197,9 @@ function Conteudo({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+        {aviso && (
+          <p className="mb-3 rounded-[var(--radius-sm)] bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{aviso}</p>
+        )}
         {r.pendencias.length > 0 && (
           <div className="mb-4 rounded-[var(--radius-sm)] border border-amber-300 bg-amber-50 p-3">
             <p className="text-sm font-semibold text-amber-900">
@@ -172,9 +215,30 @@ function Conteudo({
                 </li>
               ))}
             </ul>
-            {r.pendencias.some((p) => p.tipo === 'sem_composicao') && (
+            {!feito && importaveis.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!podeImportar || importando}
+                  onClick={() => onImportar(r, bloqueio, importaveis)}
+                  className="rounded-[var(--radius-sm)] border border-amber-400 bg-white px-2.5 py-1 text-xs font-medium text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+                >
+                  {importando
+                    ? 'Importando…'
+                    : importaveis.length === 1
+                      ? `Importar ${importaveis[0]} da SEINFRA`
+                      : `Importar ${importaveis.length} composições da SEINFRA`}
+                </button>
+                <span className="text-xs text-amber-800">
+                  {podeImportar
+                    ? 'Entram no catálogo da empresa, com os insumos, e o resumo é refeito.'
+                    : 'Você não tem permissão para mexer no catálogo da empresa.'}
+                </span>
+              </div>
+            )}
+            {semSeinfra && (
               <p className="mt-2 text-xs text-amber-800">
-                Para entrar, cadastre a composição no catálogo da empresa (Composições) com o código indicado e aplique de novo.
+                Os que não têm SEINFRA: escolha uma composição para o serviço na aba Custo do elemento (Trocar) e aplique de novo.
               </p>
             )}
           </div>
@@ -192,7 +256,7 @@ function Conteudo({
               <Botao onClick={onFechar}>Cancelar</Botao>
               <Botao
                 principal
-                disabled={estado.fase === 'gravando' || !!bloqueio}
+                disabled={estado.fase === 'gravando' || importando || !!bloqueio}
                 onClick={() => onConfirmar(r)}
               >
                 {estado.fase === 'gravando' ? 'Gravando…' : soPendencias ? 'Registrar pendências' : 'Aplicar na EAP'}

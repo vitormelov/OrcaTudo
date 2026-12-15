@@ -5,6 +5,7 @@ import { projectService } from '@/services/projects'
 import { useEditorStore, type AuthUser } from '@/store/editorStore'
 import { registerAllModules } from '@/modules'
 import { EapBridgeContext, type EapBridge } from '@/sync/eapBridge'
+import { useCatalogoEmpresa } from '@/sync/catalogoEmpresaStore'
 import './desenho.css'
 
 registerAllModules()
@@ -74,9 +75,32 @@ export default function DesenhoPage({ orcamentoId, nome, cliente, user, eap }: D
         <div className="flex h-full items-center justify-center text-sm text-[var(--color-danger)]">{error}</div>
       ) : (
         <EapBridgeContext.Provider value={eap ?? null}>
+          {eap && <CatalogoDaEmpresa bridge={eap} />}
           <AppShell />
         </EapBridgeContext.Provider>
       )}
     </div>
   )
+}
+
+/**
+ * Precifica o desenho pelo catálogo da empresa: carrega ao abrir e de novo quando
+ * a aba volta a ficar visível (um insumo pode ter mudado de preço em outra aba).
+ */
+function CatalogoDaEmpresa({ bridge }: { bridge: EapBridge }) {
+  useEffect(() => {
+    const { carregar } = useCatalogoEmpresa.getState()
+    void carregar(bridge)
+    const aoVoltar = () => {
+      const { carregadoEm } = useCatalogoEmpresa.getState()
+      if (document.visibilityState === 'visible' && Date.now() - carregadoEm > 10_000) void carregar(bridge)
+    }
+    document.addEventListener('visibilitychange', aoVoltar)
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar)
+      useEditorStore.getState().setCatalogoEmpresa(null)
+      useCatalogoEmpresa.setState({ estado: 'vazio', catalogo: null, idx: null, carregadoEm: 0 })
+    }
+  }, [bridge])
+  return null
 }

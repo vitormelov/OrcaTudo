@@ -12,6 +12,7 @@ export interface AuthUser {
   email: string | null
 }
 import { costCatalogService, type PricedCatalog } from '@/services/costCatalog'
+import type { CatalogoIndexado } from '@/sync/catalogoEmpresa'
 import { projectService } from '@/services/projects'
 import {
   DEFAULT_BUDGET,
@@ -136,6 +137,8 @@ export interface EditorState {
   pileDefaults: PileDefaults
   setPileDefaults: (defaults: Partial<PileDefaults>) => void
   recomputeSummary: () => void
+  /** Orça Obra: precificar pelo catálogo da empresa (null volta ao catálogo do editor) */
+  setCatalogoEmpresa: (idx: CatalogoIndexado | null) => void
   configureAutosave: () => void
   touchAutosave: () => void
   updateMeta: (patch: Partial<ProjectMeta>) => void
@@ -626,6 +629,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   recomputeSummary: () => set({ summary: recompute(get().elements, get().budget, get().levels) }),
+
+  setCatalogoEmpresa: (idx) => {
+    costCatalogService.setCatalogoEmpresa(idx)
+    pricingCache = null
+    set({ summary: recompute(get().elements, get().budget, get().levels) })
+  },
 
   configureAutosave: () => {
     persistenceBridge.configure(
