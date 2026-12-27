@@ -5,7 +5,8 @@
  *  1. escolhida: a composição que a empresa marcou para esse serviço (desenhoServicos);
  *  2. mesmo código: a empresa tem uma composição com o código do serviço;
  *  3. SEINFRA: a composição do de-para (mapaComposicoes.ts), se a empresa já a tem;
- *  4. sem composição: o serviço fica com preço estimado e vira pendência na EAP.
+ *  4. sem composição: o serviço fica com o custo de referência (data/custosReferencia.ts,
+ *     da SEINFRA quando há) e vira pendência na EAP.
  *     Se o de-para aponta uma SEINFRA, ela pode ser importada com um clique.
  *
  * O custo vem dos insumos da empresa com os preços de hoje: mexeu no insumo,

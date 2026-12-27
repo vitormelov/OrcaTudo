@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useEapBridge, type ComposicaoSeinfra } from '@/sync/eapBridge'
 import { custoDaComposicao, type ComposicaoEmpresa, type Resolucao } from '@/sync/catalogoEmpresa'
 import { useCatalogoEmpresa } from '@/sync/catalogoEmpresaStore'
+import { fonteDoCusto } from '@/services/costCatalog'
+import type { FonteCusto } from '@/data/custosReferencia'
 import { formatCurrency, formatNumber } from '@/utils/format'
 
 const ORIGEM: Record<Resolucao['origem'], string> = {
@@ -10,6 +12,13 @@ const ORIGEM: Record<Resolucao['origem'], string> = {
   mesmo_codigo: 'mesmo código do desenho',
   seinfra: 'padrão (SEINFRA)',
   sem: '',
+}
+
+/** De onde sai o custo quando a empresa não tem a composição. */
+const FONTE: Record<FonteCusto, string> = {
+  seinfra: 'custo da SEINFRA',
+  insumos_seinfra: 'custo montado com insumos da SEINFRA',
+  estimativa: 'preço estimado (não há na SEINFRA)',
 }
 
 /** "m²" e "M2" são a mesma unidade. */
@@ -49,8 +58,8 @@ export function ComposicaoDoServico({
           </>
         ) : (
           <>
-            Sem composição no catálogo da empresa: preço estimado
-            {resolucao.seinfraParaImportar && ` (a SEINFRA ${resolucao.seinfraParaImportar} pode ser importada)`}
+            Sem composição no catálogo da empresa: {FONTE[fonteDoCusto(resolucao.servico)]}
+            {resolucao.seinfraParaImportar && ` ${resolucao.seinfraParaImportar} (pode ser importada)`}
           </>
         )}
       </span>
@@ -201,7 +210,7 @@ function TrocarComposicao({
             Hoje:{' '}
             {resolucao.composicao
               ? `${resolucao.composicao.codigo || 'sem código'} ${resolucao.composicao.nome} (${ORIGEM[resolucao.origem]})`
-              : 'nenhuma no catálogo da empresa (preço estimado)'}
+              : `nenhuma no catálogo da empresa (${FONTE[fonteDoCusto(resolucao.servico)]})`}
             . A troca vale para todos os orçamentos da empresa.
           </p>
         </div>

@@ -1,4 +1,5 @@
-import { COMPOSICOES, INSUMOS } from '@/data/costCatalog'
+import { COMPOSICOES as SERVICOS } from '@/data/costCatalog'
+import { CUSTOS_REFERENCIA, INSUMOS_REFERENCIA as INSUMOS, type FonteCusto } from '@/data/custosReferencia'
 import type { BudgetSettings, Composicao, CostItem, Insumo } from '@/types'
 import {
   insumosDaComposicao,
@@ -22,7 +23,7 @@ export interface PricedCatalog {
   items: CostItem[]
   /**
    * Dentro do Orça Obra: a composição da empresa que cada serviço do desenho usa.
-   * Serviço sem composição no catálogo fica com o preço estimado do editor.
+   * Serviço sem composição no catálogo fica com o custo de referência (SEINFRA ou estimativa).
    */
   resolucoes?: Map<string, Resolucao>
 }
@@ -35,6 +36,24 @@ export interface BreakdownRow {
   total: number
 }
 
+const ORIGEM_DA_FONTE: Record<FonteCusto, string> = {
+  seinfra: 'SEINFRA',
+  insumos_seinfra: 'Insumos SEINFRA',
+  estimativa: 'Estimativa',
+}
+
+/** De onde vem o custo de um serviço que a empresa ainda não tem no catálogo. */
+export function fonteDoCusto(code: string): FonteCusto {
+  return CUSTOS_REFERENCIA[code]?.fonte ?? 'estimativa'
+}
+
+/** Serviços do desenho com os insumos e preços de referência (SEINFRA, ou estimativa). */
+const COMPOSICOES: Composicao[] = SERVICOS.map((s) => ({
+  ...s,
+  origin: ORIGEM_DA_FONTE[fonteDoCusto(s.code)],
+  items: CUSTOS_REFERENCIA[s.code]?.items ?? [],
+}))
+
 const insumoByCode = new Map(INSUMOS.map((i) => [i.code, i]))
 
 /** Catálogo da empresa (Orça Obra), quando o editor roda dentro dele. */
@@ -44,9 +63,9 @@ function unitPriceOf(comp: Composicao, insumos: Map<string, { price: number }>):
   return comp.items.reduce((acc, it) => acc + it.coef * (insumos.get(it.insumo)?.price ?? 0), 0)
 }
 
-/** Serviço de catálogo — hoje seed local; depois conecta à SEINFRA/SINAPI */
+/** Custos do desenho: catálogo da empresa e, sem ele, a referência SEINFRA */
 export const costCatalogService = {
-  /** Passa a precificar pelo catálogo da empresa (ou volta ao catálogo do editor com null). */
+  /** Passa a precificar pelo catálogo da empresa (ou volta à referência com null). */
   setCatalogoEmpresa(idx: CatalogoIndexado | null) {
     empresa = idx
   },

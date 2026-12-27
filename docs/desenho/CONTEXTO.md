@@ -87,7 +87,13 @@ A composição de um serviço do desenho é escolhida nesta ordem:
 1. a que a empresa escolheu em "Trocar" (campo `desenhoServicos` da composição);
 2. a que tem o mesmo código do serviço do desenho;
 3. a SEINFRA do de-para, se já estiver no catálogo da empresa;
-4. nenhuma: preço estimado do editor e pendência na EAP.
+4. nenhuma: custo de referência e pendência na EAP.
+
+O custo de referência fica em `src/desenho/data/custosReferencia.ts`, gerado por
+`npm run mapa:desenho` (não editar à mão). Regra do usuário: SEINFRA primeiro; sem
+ela, SINAPI; sem as duas, um valor coerente. A SINAPI **não está no repositório**
+(só a SEINFRA 028), então os serviços sem SEINFRA estão montados com itens dela
+(`composta` no de-para) ou estimados, com a mão de obra da SEINFRA.
 
 O editor recarrega o catálogo ao abrir e quando a aba volta a ficar visível. A EAP
 não muda sozinha: linhas que já existem ficam com o custo gravado até alguém usar
@@ -122,8 +128,9 @@ janelas dele precisam de `z-[1100]`.
    (`localStorage`, chave `orcaobra.desenho.<id do orçamento>`): não abre em outro
    computador e some se os dados do navegador forem apagados. Precisa de regras
    novas, que o usuário publica.
-2. **Usuário revisar `mapa-composicoes.md`**, principalmente as 80 aproximadas.
-   Outras 66 não têm SEINFRA e precisam de composição própria.
+2. **Usuário revisar `mapa-composicoes.md`**, principalmente as 102 aproximadas.
+   Outras 41 não têm composição na SEINFRA: 20 têm o custo montado com itens dela e 21 são
+   estimadas. Falta a tabela da SINAPI (o site da Caixa não deixa baixar automaticamente).
 3. **Orçamento Galpão:** tem um aviso de pendência gravado sem querer num teste, em
    15/12/2026. Falta o usuário dizer se quer limpar.
 4. **Conferir janelas antigas do editor** (ex.: calibrar PDF), que usam `z-50` e

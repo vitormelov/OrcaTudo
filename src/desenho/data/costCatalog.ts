@@ -3,9 +3,12 @@ import { MEP_SYSTEMS, MEP_SYSTEM_IDS, mepCatalog } from '@/data/mepCatalog'
 
 const MEP = mepCatalog()
 
-const ORIGIN = 'SEINFRA (fictício)'
+const ORIGIN = 'Editor'
 
-/** Seed fictício de insumos — trocar pela base real (SEINFRA/SINAPI) depois */
+/**
+ * Insumos do editor. O preço só vale nos serviços que não existem na SEINFRA; os
+ * demais usam data/custosReferencia.ts, gerado por "npm run mapa:desenho".
+ */
 export const INSUMOS: Insumo[] = [
   // Mão de obra (com encargos)
   { code: 'MO.001', description: 'Pedreiro', unit: 'h', type: 'mao_de_obra', price: 28.5 },

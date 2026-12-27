@@ -32,9 +32,9 @@ test('composição da empresa com o código do desenho vence o de-para', () => {
 })
 
 test('serviço sem SEINFRA fica com o código do desenho e leva a descrição', () => {
-  const [l] = linhasParaEap([item('01.007.002', 3)], vazio)
-  assert.equal(l.codigo, '01.007.002')
-  assert.equal(l.descricao, 'serviço 01.007.002')
+  const [l] = linhasParaEap([item('08.001.040', 3)], vazio)
+  assert.equal(l.codigo, '08.001.040')
+  assert.equal(l.descricao, 'serviço 08.001.040')
 })
 
 test('ignora quantidade zero; a assinatura soma e ignora a ordem', () => {
