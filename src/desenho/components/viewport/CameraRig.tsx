@@ -16,6 +16,8 @@ interface Tween {
   fromTarget: THREE.Vector3
   toTarget: THREE.Vector3
   t: number
+  /** Goes around the target instead of straight (which would cross the model) */
+  around?: boolean
 }
 
 let boxCache = new THREE.Box3()
@@ -151,6 +153,24 @@ export function CameraRig() {
     const persp = camera as THREE.PerspectiveCamera
     const fov = THREE.MathUtils.degToRad(persp.fov)
     const distance = THREE.MathUtils.clamp((radius / Math.sin(fov / 2)) * 1.05, 6, 110)
+    if (command.type === 'view' && command.dir) {
+      const to = new THREE.Vector3(...command.dir).normalize()
+      // Never exactly from above: "up" on screen would be undefined.
+      if (to.y > 0.999) to.set(0, 1, 0.001)
+      const target = command.frame ? center.clone() : controls.target.clone()
+      const reach = command.frame ? distance : persp.position.distanceTo(controls.target)
+      tween.current = {
+        fromZoom: 1,
+        toZoom: 1,
+        fromPos: persp.position.clone(),
+        toPos: target.clone().addScaledVector(to, reach),
+        fromTarget: controls.target.clone(),
+        toTarget: target,
+        t: 0,
+        around: true,
+      }
+      return
+    }
     let dir: THREE.Vector3
     if (command.type === 'iso' || command.type === 'top') dir = new THREE.Vector3(1, 1.1, 1)
     else dir = persp.position.clone().sub(controls.target)
@@ -174,8 +194,14 @@ export function CameraRig() {
     if (!tw || !controls) return
     tw.t = Math.min(1, tw.t + delta / DURATION)
     const k = 1 - Math.pow(1 - tw.t, 3)
-    camera.position.lerpVectors(tw.fromPos, tw.toPos, k)
     controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k)
+    if (tw.around) {
+      const a = new THREE.Spherical().setFromVector3(tw.fromPos.clone().sub(tw.fromTarget))
+      const b = new THREE.Spherical().setFromVector3(tw.toPos.clone().sub(tw.toTarget))
+      const turn = Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta))
+      const now = new THREE.Spherical(a.radius + (b.radius - a.radius) * k, a.phi + (b.phi - a.phi) * k, a.theta + turn * k)
+      camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(now.makeSafe()))
+    } else camera.position.lerpVectors(tw.fromPos, tw.toPos, k)
     if ((camera as THREE.OrthographicCamera).isOrthographicCamera) {
       camera.zoom = tw.fromZoom + (tw.toZoom - tw.fromZoom) * k
       camera.updateProjectionMatrix()

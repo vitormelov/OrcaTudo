@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import { OrbitControls, OrthographicCamera } from '@react-three/drei'
 import { useEditorStore } from '@/store/editorStore'
@@ -20,6 +20,18 @@ export function EditorCameraControls() {
   const plan = mode === 'planta'
   // Planta and corte are orthographic and never tilt.
   const flat = mode !== '3d'
+
+  // Each orthographic camera gives back the one it replaced, which between two flat views
+  // (planta → corte, corte A → B) is one already gone. In 3D it is always this one.
+  const set = useThree((s) => s.set)
+  const size = useThree((s) => s.size)
+  const perspective = useRef(camera as THREE.PerspectiveCamera).current
+  useLayoutEffect(() => {
+    if (mode !== '3d') return
+    perspective.aspect = size.width / size.height
+    perspective.updateProjectionMatrix()
+    set({ camera: perspective as never })
+  }, [mode, perspective, set, size.width, size.height])
 
   useEffect(() => {
     const el = gl.domElement

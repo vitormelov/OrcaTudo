@@ -39,7 +39,14 @@ import {
 } from '@/utils/levels'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-export type CameraCommand = { type: 'top' | 'iso' | 'fit' | 'corte'; nonce: number }
+export type CameraCommand = {
+  type: 'top' | 'iso' | 'fit' | 'corte' | 'view'
+  nonce: number
+  /** 'view': where to look from (model → camera) */
+  dir?: [number, number, number]
+  /** 'view': also frame everything (coming from planta/corte) */
+  frame?: boolean
+}
 /** Corte A looks north (cut across X), corte B looks west (cut across Z) */
 export type SectionDir = 'A' | 'B'
 export type BudgetTab = 'assistente' | 'servicos' | 'insumos'
@@ -106,7 +113,9 @@ export interface EditorState {
   setMeasureDistance: (d: number | null) => void
   setSnapCursor: (point: Vec2 | null, kind?: SnapKind) => void
   setCameraDistance: (d: number) => void
-  requestCamera: (type: CameraCommand['type']) => void
+  requestCamera: (type: Exclude<CameraCommand['type'], 'view'>) => void
+  /** 3D view from a direction (the view cube) */
+  requestView: (dir: [number, number, number]) => void
   toggleHiddenType: (type: string) => void
   notify: (text: string) => void
   setElements: (elements: ElementRecord[], pushHistory?: boolean) => void
@@ -448,6 +457,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           : type === 'corte'
             ? { viewMode: 'corte' as const }
             : {}),
+    }),
+
+  requestView: (dir) =>
+    set({
+      cameraCommand: { type: 'view', dir, frame: get().viewMode !== '3d', nonce: Date.now() },
+      viewMode: '3d',
     }),
 
   openSection: (dir) => {

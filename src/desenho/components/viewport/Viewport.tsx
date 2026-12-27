@@ -35,6 +35,7 @@ import { useSiteLabels } from '@/modules/site/SiteLabel'
 import { PlacementGhost } from '@/components/viewport/PlacementGhost'
 import { SectionLevels } from '@/components/viewport/SectionLevels'
 import { ToolWheel } from './ToolWheel'
+import { ViewCube, ViewCubeSync } from '@/components/viewport/ViewCube'
 import { PackageToggles } from '@/components/viewport/PackageToggles'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
@@ -507,6 +508,7 @@ function SceneContent() {
       <SnapTracker />
       <EditorCameraControls />
       <CameraRig />
+      <ViewCubeSync />
       <DraftPreview />
       <PlacementGhost />
       <SectionLevels />
@@ -999,6 +1001,7 @@ export function Viewport() {
         <SceneContent />
       </Canvas>
       <ViewControls />
+      <ViewCube />
       <PackageToggles />
       <ToolWheel />
       <ViewportHints />
