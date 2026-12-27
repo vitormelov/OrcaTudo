@@ -10,6 +10,7 @@ export const WHEEL_TOOLS = [
   { id: 'align', label: 'Alinhar', icon: 'align' },
   { id: 'copy', label: 'Copiar', icon: 'copy' },
   { id: 'move', label: 'Mover', icon: 'move' },
+  { id: 'edit', label: 'Editar', icon: 'edit' },
 ] as const
 
 export const OUTER = 124

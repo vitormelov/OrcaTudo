@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { Html } from '@react-three/drei'
 import { useEditorStore } from '@/store/editorStore'
@@ -22,6 +22,9 @@ export const useSiteLabels = create<{ on: boolean; hot: string | null; toggle: (
   setHot: (hot) => set({ hot }),
 }))
 
+/** Inside a preview the element is alone: no balão. */
+export const NoSiteLabels = createContext(false)
+
 function forward(ev: PointerEvent | WheelEvent, from: HTMLElement) {
   let node: HTMLElement | null = from.parentElement
   let canvas: HTMLCanvasElement | null = null
@@ -37,7 +40,7 @@ function forward(ev: PointerEvent | WheelEvent, from: HTMLElement) {
 export function SiteLabel({ id, position, children }: { id: string; position: [number, number, number]; children: ReactNode }) {
   const on = useSiteLabels((s) => s.on)
   const hot = useSiteLabels((s) => s.hot === id)
-  if (!on) return null
+  if (useContext(NoSiteLabels) || !on) return null
   return (
     <Html position={position} center zIndexRange={hot ? [11, 11] : [10, 0]} style={{ pointerEvents: 'none' }}>
       <div

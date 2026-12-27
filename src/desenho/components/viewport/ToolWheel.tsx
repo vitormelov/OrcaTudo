@@ -39,6 +39,8 @@ export function ToolWheel() {
         return
       }
       if (down.button !== 1 || down.pointerType !== 'mouse' || !(down.target instanceof HTMLCanvasElement)) return
+      // A preview in a dialog is not the drawing.
+      if (down.target.closest('[role=dialog]')) return
 
       let last = { x: down.clientX, y: down.clientY }
       let center = last

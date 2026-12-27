@@ -51,6 +51,7 @@ export const EDIT_SHORTCUTS: Record<(typeof EDIT_TOOLS)[number]['id'], string> =
   align: 'A A',
   copy: 'C O',
   move: 'M V',
+  edit: 'E D',
 }
 
 /** Alinhar works on faces: earthworks and installations have none. */

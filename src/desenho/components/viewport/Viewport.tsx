@@ -23,6 +23,7 @@ import { CalibrateDialog } from '@/components/layout/CalibrateDialog'
 import { useUnderlayTool } from '@/modules/underlay/tools'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
+import { trackDrag } from '@/modules/drag'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
 import { cancelCopy, confirmCopyPick, copySet, getClipboard, movedPreview, useCopyTool } from '@/modules/copy'
 import { hoverAt, setAlignView, useAlignStore, type Edge } from '@/modules/align'
@@ -62,7 +63,7 @@ function isDrawTool(id: string) {
   return DRAW_TOOLS.has(id) || !!registry.getTool(id)?.elementType
 }
 /** Tools that act on the clicked element */
-const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete', 'align'])
+const ELEMENT_TOOLS = new Set(['ceiling.create', 'door.place', 'window.place', 'delete', 'edit', 'align'])
 
 /** Ignore the duplicate event R3F can fire right after a handled click. */
 let lastDispatchAt = 0
@@ -200,7 +201,7 @@ function MarqueeSelect() {
       let active = false
       const onMove = (ev: PointerEvent) => {
         if (!active) {
-          if (pressedElement || gripDragging) return cleanup()
+          if (pressedElement || gripDragging) return stop()
           if (Math.hypot(ev.clientX - down.clientX, ev.clientY - down.clientY) < 6) return
           active = true
         }
@@ -211,9 +212,9 @@ function MarqueeSelect() {
           y1: ev.clientY - rect.top,
         })
       }
-      const onUp = (ev: PointerEvent) => {
-        cleanup()
-        if (!active) return
+      const onEnd = (cancelled: boolean, ev?: PointerEvent) => {
+        useMarquee.getState().set(null)
+        if (!active || cancelled || !ev) return
         markDragEnd()
         const box = {
           x0: Math.min(down.clientX, ev.clientX) - rect.left,
@@ -228,13 +229,7 @@ function MarqueeSelect() {
         s.setSelectedIds(next)
         if (ids.length) s.notify(`${next.length} elemento(s) selecionado(s) · Delete apaga`)
       }
-      const cleanup = () => {
-        window.removeEventListener('pointermove', onMove)
-        window.removeEventListener('pointerup', onUp)
-        useMarquee.getState().set(null)
-      }
-      window.addEventListener('pointermove', onMove)
-      window.addEventListener('pointerup', onUp)
+      const stop = trackDrag(onMove, onEnd)
     }
     // Capture: runs before R3F's handlers, which then flag a press on an element.
     canvas.addEventListener('pointerdown', onDown, true)
@@ -371,12 +366,16 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
     s.setSnapCursor(snap.point, snap.kind)
     s.setElements(next, false)
   }
-  const onUp = () => {
-    window.removeEventListener('pointermove', onMove)
-    window.removeEventListener('pointerup', onUp)
+  const onEnd = (cancelled: boolean) => {
     three.gl.domElement.style.cursor = ''
     useAxisLock.getState().set(null)
     if (!started) return
+    if (cancelled) {
+      const s = useEditorStore.getState()
+      s.setSnapCursor(null)
+      s.setElements(before, false)
+      return
+    }
     markDragEnd()
     if (last[0] !== 0 || last[1] !== 0) {
       const s = useEditorStore.getState()
@@ -385,8 +384,7 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
       if (n > ids.length) s.notify(`Movido junto com ${n - ids.length} elemento(s) conectado(s)`)
     }
   }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', onUp)
+  trackDrag(onMove, onEnd)
 }
 
 function SceneContent() {
@@ -408,7 +406,7 @@ function SceneContent() {
     // Elements below the drawing plane (sapatas, enterradas) would never get the click:
     // when selecting or deleting, let it pass through to them.
     if (
-      (store.activeToolId === 'select' || store.activeToolId === 'delete') &&
+      (store.activeToolId === 'select' || store.activeToolId === 'delete' || store.activeToolId === 'edit') &&
       e.nativeEvent.button === 0 &&
       hasEditableHitBeyond(e)
     ) {
@@ -775,16 +773,18 @@ function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: 
         label: { at: [(snap.point[0] + other[0]) / 2, y, (snap.point[1] + other[1]) / 2], text: `${formatNumber(len)} m` },
       })
     }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
+    const onEnd = (cancelled: boolean) => {
       gripDragging = false
       three.gl.domElement.style.cursor = ''
       useAxisLock.getState().set(null)
       useGripDrag.setState({ label: null })
-      markDragEnd()
       const s = useEditorStore.getState()
       s.setSnapCursor(null)
+      if (cancelled) {
+        if (moved) s.setElements(before, false)
+        return
+      }
+      markDragEnd()
       if (!moved) return
       s.commitPreview(before)
       const now = s.elements.find((x) => x.id === el.id)
@@ -794,8 +794,7 @@ function Grip({ el, which, y }: { el: ElementRecord; which: 'start' | 'end'; y: 
         s.notify(`${now.name}: ${formatNumber(Math.hypot(b[0] - a[0], b[1] - a[1]))} m`)
       }
     }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    trackDrag(onMove, onEnd)
   }
 
   return (
@@ -1256,6 +1255,8 @@ function ViewportHints() {
           : 'Clique em dois pontos para medir'
       case 'delete':
         return 'Clique em um elemento para apagar'
+      case 'edit':
+        return 'Clique no objeto que quer editar · Esc cancela'
       default:
         if (activeToolId.startsWith('mep.'))
           return activeToolId.includes('.run.')

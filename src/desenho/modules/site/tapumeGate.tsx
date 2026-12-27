@@ -6,6 +6,7 @@ import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
+import { trackDrag } from '@/modules/drag'
 import { wallYaw } from '@/geometry/wall'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { acceptDrawClick } from '@/utils/drawGuard'
@@ -168,18 +169,16 @@ function OpeningMesh({ element, selected, ghost, onSelect }: ElementRenderProps)
       useEditorStore.getState().previewElementProps(element.id, { at })
       moved = true
     }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
+    const onEnd = (cancelled: boolean) => {
       gl.domElement.style.cursor = ''
       setDragging(false)
-      if (moved) {
+      if (moved && cancelled) useEditorStore.getState().setElements(before, false)
+      else if (moved) {
         useEditorStore.getState().commitPreview(before)
         markDragEnd()
       }
     }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    trackDrag(onMove, onEnd)
     gl.domElement.style.cursor = 'grabbing'
     setDragging(true)
   }

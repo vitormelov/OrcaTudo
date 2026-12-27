@@ -19,10 +19,10 @@ Preços: SEINFRA 028, como estão em `public/composicoes/seinfra.json`.
 
 | | Quantidade |
 |---|---:|
-| Boa | 71 |
-| Aproximada | 102 |
+| Boa | 74 |
+| Aproximada | 103 |
 | Própria | 41 |
-| **Total** | **214** |
+| **Total** | **218** |
 
 | Código desenho | Serviço no desenho | Un. | Sugestão | SEINFRA | Composição SEINFRA | Un. | Preço SEINFRA | Custo no desenho | Observação |
 |---|---|---|---|---|---|---|---:|---:|---|
@@ -41,7 +41,11 @@ Preços: SEINFRA 028, como estão em `public/composicoes/seinfra.json`.
 | 01.004.001 | Ligação provisória de energia elétrica para a obra | un | Aproximada | C2850 | INSTALAÇÕES PROVISÓRIAS DE LUZ , FORÇA,TELEFONE E LÓGICA | UN | R$ 1.676,69 | R$ 1.676,69 | SEINFRA junta luz, força, telefone e lógica |
 | 01.004.010 | Ligação provisória de água para a obra | un | Boa | C2851 | INSTALAÇÕES PROVISÓRIAS DE ÁGUA | UN | R$ 1.381,57 | R$ 1.381,57 |  |
 | 01.005.001 | Locação da obra com gabarito de madeira | m² | Boa | C1630 | LOCAÇÃO DA OBRA - EXECUÇÃO DE GABARITO | M2 | R$ 7,74 | R$ 7,74 |  |
-| 01.006.001 | Barracão provisório de obra em chapa compensada e pontaletes, cobertura em telha de fibrocimento, piso cimentado | m² | Aproximada | C0369 | BARRACÃO ABERTO | M2 | R$ 151,62 | R$ 151,62 | SEINFRA só tem barracão aberto por m² (ou escritório A1–A5 por unidade) |
+| 01.006.001 | Barracão provisório de obra: pontaletes, cobertura em telha de fibrocimento e instalação elétrica (paredes e piso à parte) | m² | Boa | C0369 | BARRACÃO ABERTO | M2 | R$ 151,62 | R$ 151,62 | barracão aberto: paredes e piso entram como serviços à parte |
+| 01.006.002 | Parede de barracão em chapa compensada e pontaletes, inclusive portas e janelas da própria chapa | m² | Aproximada | C2316 | TAPUME DE CHAPA DE MADEIRA COMPENSADA E= 6mm C/ABERTURA E PORTÃO | M2 | R$ 119,81 | R$ 119,81 | fechamento do tapume de compensado 6 mm; já inclui abertura e portão |
+| 01.006.003 | Parede de barracão em chapa de aço galvanizado e pontaletes, inclusive portas e janelas | m² | Aproximada | C3974 | TAPUME DE ESTRUTURA DE MADEIRA C/ FECHAMENTO EM CHAPA DE AÇO GALVANIZADO DE 0,3 mm e ALTURA DE 2 M | M2 | R$ 189,91 | R$ 189,91 | fechamento do tapume de chapa galvanizada, com ferragem de portão |
+| 01.006.004 | Porta de madeira tipo ficha 0,80 x 2,10 m com fechadura, para barracão | un | Boa | C3538 | PORTA TIPO FICHA (0.80X2.10)m - ROLADA MADEIRA MISTA - COMPLETA C/FECHADURA - PADRÃO POPULAR | UN | R$ 548,45 | R$ 548,45 |  |
+| 01.006.005 | Janela de madeira tipo ficha, para barracão | m² | Aproximada | C3544 | JANELA TIPO FICHA (1.40X1.10)m - MADEIRA MISTA - COMPLETA - PADRÃO POPULAR | UN | R$ 426,90 | R$ 277,23 | fator × 0,6494 — janela de 1,40 × 1,10 m por unidade: área ÷ 1,54 |
 | 01.006.010 | Instalações sanitárias provisórias (bacia, lavatório, chuveiro e ligações) | un | Aproximada | C1622 | LIGAÇÃO PROVISÓRIA DE ÁGUA E SANITÁRIO | UN | R$ 3.600,03 | R$ 3.600,03 | ligação provisória de água e sanitário; não inclui as louças |
 | 01.007.001 | Locação de container 20 pés para escritório | mês | Aproximada | C4997 | LOCAÇÃO DE CONTÊINER ESCRITÓRIO COM BANHEIRO (01 VASO SANITÁRIO, 01 LAVATÓRIO E 01 CHUVEIRO), JANELA EM VIDRO, PORTAS, LUMINÁRIAS, TOMADAS, FORRO EM PVC, AR CONDICIONADO E ISOLAMENTO TERMO-ACÚSTICO EM ISOPOR - 6,00 X 2,35M | MÊS | R$ 1.097,99 | R$ 1.097,99 | contêiner escritório já com banheiro |
 | 01.007.002 | Locação de container 40 pés para escritório | mês | Aproximada | C4997 | LOCAÇÃO DE CONTÊINER ESCRITÓRIO COM BANHEIRO (01 VASO SANITÁRIO, 01 LAVATÓRIO E 01 CHUVEIRO), JANELA EM VIDRO, PORTAS, LUMINÁRIAS, TOMADAS, FORRO EM PVC, AR CONDICIONADO E ISOLAMENTO TERMO-ACÚSTICO EM ISOPOR - 6,00 X 2,35M | MÊS | R$ 1.097,99 | R$ 2.195,98 | fator × 2 — SEINFRA só tem o de 6 m: dois módulos dão os 12 m |
@@ -55,7 +59,7 @@ Preços: SEINFRA 028, como estão em `public/composicoes/seinfra.json`.
 | 01.008.001 | Arruamento provisório em brita compactada e = 10cm, com regularização do solo | m² | Aproximada | C1605 | LASTRO DE BRITA APILOADO MANUALMENTE | M3 | R$ 171,25 | R$ 17,13 | fator × 0,1 — SEINFRA em m³: área × 0,10 |
 | 01.008.010 | Arruamento provisório em concreto e = 8cm sobre solo compactado | m² | Aproximada | C1847 | PISO DE CONCRETO FCK=13,5MPa ESP=7 cm, INCL. PREPARO DE CAIXA | M2 | R$ 97,57 | R$ 97,57 | piso de concreto fck 13,5 e = 7 cm (desenho: e = 8 cm) |
 | 01.009.001 | Baia para recebimento de agregados em tábuas e pontaletes h = 1,0 m, piso em concreto magro | m² | **Própria** (itens SEINFRA) | — |  |  | — | R$ 132,80 | C2318 × 1 + C0837 × 0,05 — tábuas e pontaletes mais lastro de concreto de 5 cm |
-| 01.009.010 | Telheiro aberto em pontaletes e telha de fibrocimento, piso cimentado (centrais de concreto, formas e armação) | m² | Aproximada | C0369 | BARRACÃO ABERTO | M2 | R$ 151,62 | R$ 151,62 | barracão aberto por m² |
+| 01.009.010 | Telheiro aberto em pontaletes e telha de fibrocimento (centrais de concreto, formas e armação; piso à parte) | m² | Boa | C0369 | BARRACÃO ABERTO | M2 | R$ 151,62 | R$ 151,62 | barracão aberto por m²; piso à parte |
 | 01.009.020 | Locação de betoneira 400 l para a central de concreto | mês | **Própria** (estimativa) | — |  |  | — | R$ 280,00 | locação de equipamento |
 | 01.009.030 | Locação de serra circular de bancada para a central de formas | mês | **Própria** (estimativa) | — |  |  | — | R$ 230,00 | locação de equipamento |
 | 01.009.031 | Bancada de madeira para carpintaria ou armação | un | **Própria** (itens SEINFRA) | — |  |  | — | R$ 367,04 | I0197 × 12 + I0529 × 1,5 + I1724 × 0,5 + I0498 × 6 + I2543 × 3 |

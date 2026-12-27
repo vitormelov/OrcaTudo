@@ -17,6 +17,7 @@ import { BarracaoModel, ContainerModel, GuaritaModel } from '@/modules/site/site
 import { lookField } from '@/modules/appearance'
 import { SiteLabel } from '@/modules/site/SiteLabel'
 import { isQuarterTurned, quarterYaw } from '@/modules/quarterTurn'
+import { closureOf, floorOf, SHED_CLOSURES, SHED_FLOORS, SHED_WALLS, shedServices, wallOf, type ShedSpec } from '@/modules/site/shed'
 
 /*
  * Canteiro de obras: the temporary buildings (refeitório, banheiros, escritório,
@@ -107,6 +108,21 @@ export function getFacilityProps(el: ElementRecord) {
   }
 }
 
+/** Walls and floor of a barracão or guarita built on site. */
+export function facilityShed(el: ElementRecord): ShedSpec {
+  const m = getFacilityProps(el)
+  return {
+    length: m.width,
+    depth: m.depth,
+    height: m.height,
+    use: m.kind,
+    // The guarita is always glazed all around.
+    closure: m.kind === 'guarita' ? 'fechado' : closureOf(el.props.closure),
+    wall: wallOf(el.props.wallMaterial),
+    floor: floorOf(el.props.floor),
+  }
+}
+
 function FacilityMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   const baseY = useElementBaseY(element)
   const m = getFacilityProps(element)
@@ -141,9 +157,9 @@ function FacilityMesh({ element, selected, ghost, onSelect }: ElementRenderProps
           </mesh>
           <group rotation={[0, m.yaw, 0]}>
             {m.kind === 'guarita' ? (
-              <GuaritaModel length={m.width} depth={m.depth} height={m.height} color={m.color} element={element} ghost={ghost} />
+              <GuaritaModel shed={facilityShed(element)} color={m.color} element={element} ghost={ghost} />
             ) : (
-              <BarracaoModel length={m.width} depth={m.depth} height={m.height} color={m.color} use={m.kind} element={element} ghost={ghost} />
+              <BarracaoModel shed={facilityShed(element)} color={m.color} element={element} ghost={ghost} />
             )}
           </group>
         </>
@@ -192,7 +208,16 @@ export const facilityModule: ElementModule = {
   type: 'facility',
   label: 'Instalação do canteiro',
   package: 'terreno',
-  defaultProps: { kind: 'escritorio', construction: 'madeira', position: [0, 0], rotation: '0', months: 12 },
+  defaultProps: {
+    kind: 'escritorio',
+    construction: 'madeira',
+    closure: 'fechado',
+    wallMaterial: 'compensado',
+    floor: 'contrapiso',
+    position: [0, 0],
+    rotation: '0',
+    months: 12,
+  },
   defaultName: () => 'Instalação',
   create: ({ props, name, relations, placement }) => {
     const kind = ((props?.kind as FacilityKind) ?? 'escritorio') in FACILITY_KINDS ? ((props?.kind as FacilityKind) ?? 'escritorio') : 'escritorio'
@@ -234,6 +259,7 @@ export const facilityModule: ElementModule = {
     }
     return compactLines([
       { ...line(CODES.barracao, m.area, `${name}: ${f2(m.width)} × ${f2(m.depth)} m = ${f2(m.area)} m²`)!, primary: true },
+      ...shedServices(facilityShed(el), name).map((s) => line(s.code, s.quantity, s.reason)),
       m.kind === 'banheiro' ? line(CODES.sanitario, 1, 'bacia, lavatório, chuveiro e ligações do banheiro provisório') : null,
     ])
   },
@@ -249,10 +275,31 @@ export const facilityModule: ElementModule = {
       label: 'Construção',
       type: 'select',
       options: [
-        { value: 'madeira', label: 'Barracão de madeira (construído na obra)' },
+        { value: 'madeira', label: 'Barracão construído na obra' },
         { value: 'container20', label: "Container 20' alugado (6,06 × 2,44 m)" },
         { value: 'container40', label: "Container 40' alugado (12,19 × 2,44 m)" },
       ],
+    },
+    {
+      key: 'closure',
+      label: 'Paredes',
+      type: 'select',
+      options: Object.entries(SHED_CLOSURES).map(([value, c]) => ({ value, label: c.label })),
+      showIf: (el) => !getFacilityProps(el).container && getFacilityProps(el).kind !== 'guarita',
+    },
+    {
+      key: 'wallMaterial',
+      label: 'Material das paredes',
+      type: 'select',
+      options: Object.entries(SHED_WALLS).map(([value, w]) => ({ value, label: w.label })),
+      showIf: (el) => !getFacilityProps(el).container && facilityShed(el).closure !== 'aberto',
+    },
+    {
+      key: 'floor',
+      label: 'Piso',
+      type: 'select',
+      options: Object.entries(SHED_FLOORS).map(([value, f]) => ({ value, label: f.label })),
+      showIf: (el) => !getFacilityProps(el).container,
     },
     { key: 'width', label: 'Comprimento', type: 'number', unit: 'm', min: 1, max: 30, step: 0.5, showIf: (el) => !getFacilityProps(el).container },
     { key: 'depth', label: 'Largura', type: 'number', unit: 'm', min: 1, max: 20, step: 0.5, showIf: (el) => !getFacilityProps(el).container },

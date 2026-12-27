@@ -798,10 +798,10 @@ export const COMPOSICOES: Composicao[] = [
   },
   {
     code: '01.009.010',
-    description: 'Telheiro aberto em pontaletes e telha de fibrocimento, piso cimentado (centrais de concreto, formas e armação)',
+    description: 'Telheiro aberto em pontaletes e telha de fibrocimento (centrais de concreto, formas e armação; piso à parte)',
     origin: ORIGIN,
     unit: 'm²',
-    items: [c('MA.063', 3), c('MA.064', 0.15), c('MA.092', 1.2), c('MA.001', 14), c('MA.002', 0.05), c('MO.003', 0.8), c('MO.002', 1)],
+    items: [c('MA.063', 3), c('MA.064', 0.15), c('MA.092', 1.2), c('MO.003', 0.8), c('MO.002', 1)],
   },
   {
     code: '01.009.020',
@@ -882,10 +882,38 @@ export const COMPOSICOES: Composicao[] = [
   },
   {
     code: '01.006.001',
-    description: 'Barracão provisório de obra em chapa compensada e pontaletes, cobertura em telha de fibrocimento, piso cimentado',
+    description: 'Barracão provisório de obra: pontaletes, cobertura em telha de fibrocimento e instalação elétrica (paredes e piso à parte)',
     origin: ORIGIN,
     unit: 'm²',
-    items: [c('MA.069', 2.8), c('MA.063', 5), c('MA.064', 0.25), c('MA.092', 1.2), c('MA.001', 14), c('MA.002', 0.05), c('MO.003', 1.5), c('MO.002', 1.5)],
+    items: [c('MA.063', 3), c('MA.064', 0.15), c('MA.092', 1.2), c('MO.003', 0.8), c('MO.002', 1)],
+  },
+  {
+    code: '01.006.002',
+    description: 'Parede de barracão em chapa compensada e pontaletes, inclusive portas e janelas da própria chapa',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.069', 1.1), c('MA.063', 3.15), c('MA.064', 0.15), c('MO.003', 0.8), c('MO.002', 0.8)],
+  },
+  {
+    code: '01.006.003',
+    description: 'Parede de barracão em chapa de aço galvanizado e pontaletes, inclusive portas e janelas',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.075', 1.1), c('MA.063', 5.15), c('MA.064', 0.15), c('MO.003', 1.2), c('MO.002', 1.2)],
+  },
+  {
+    code: '01.006.004',
+    description: 'Porta de madeira tipo ficha 0,80 x 2,10 m com fechadura, para barracão',
+    origin: ORIGIN,
+    unit: 'un',
+    items: [c('MA.050', 1), c('MO.003', 3.75), c('MO.002', 3.75)],
+  },
+  {
+    code: '01.006.005',
+    description: 'Janela de madeira tipo ficha, para barracão',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.052', 1), c('MO.003', 2.4), c('MO.002', 2.4)],
   },
   {
     code: '01.006.010',

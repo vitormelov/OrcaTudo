@@ -26,6 +26,7 @@ import { segmentCoveredByWall } from '@/geometry/wall'
 import { useEditorStore, type NewElement } from '@/store/editorStore'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import type { Vec2 } from '@/types'
+import { openEditor } from '@/components/edit/elementEditorStore'
 import { mepPointModule, mepRunModule } from '@/modules/mep'
 import { pavingModule } from '@/modules/site/paving'
 
@@ -126,6 +127,14 @@ const builtinTools: ToolDefinition[] = [
     onPointerDown: (event) => {
       // Only delete what was clicked — clicking empty space must never delete the selection.
       if (event.elementId) useEditorStore.getState().deleteElements([event.elementId])
+    },
+  },
+  {
+    id: 'edit',
+    label: 'Editar',
+    icon: 'edit',
+    onPointerDown: (event) => {
+      if (event.elementId) openEditor(event.elementId)
     },
   },
 ]

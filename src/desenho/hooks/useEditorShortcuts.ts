@@ -2,8 +2,9 @@ import { useEffect } from 'react'
 import { useEditorStore } from '@/store/editorStore'
 import { groupToolId, TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 import { sectionBoxAroundSelection } from '@/components/viewport/SectionBox'
-import { useWallBuilder } from '@/components/wall/wallBuilderStore'
-import { useFloorBuilder } from '@/components/floor/floorBuilderStore'
+import { activateTool } from '@/components/layout/activateTool'
+import { editorDialogOpen } from '@/components/edit/elementEditorStore'
+import { cancelDrags } from '@/modules/drag'
 import { rotateSelection90 } from '@/modules/structure/connections'
 import { cancelCopy, confirmCopyPick, copyToClipboard, getClipboard, startCopy, startCopyPlacement, startMove, useCopyTool } from '@/modules/copy'
 
@@ -11,12 +12,15 @@ let lastA = 0
 let lastC = 0
 let lastM = 0
 let lastB = 0
+let lastE = 0
 
 export function useEditorShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      // The wall builder is open over the drawing: its keys are its own.
-      if (useWallBuilder.getState().target || useFloorBuilder.getState().target) return
+      // A dialog is open over the drawing: its keys are its own.
+      if (editorDialogOpen()) return
+      // Esc in the middle of a drag: everything goes back to where it was.
+      if (e.key === 'Escape' && cancelDrags()) return
       const target = e.target as HTMLElement | null
       if (
         target &&
@@ -142,6 +146,16 @@ export function useEditorShortcuts() {
       if (e.key.toLowerCase() === 'e' && performance.now() - lastM < 600) {
         lastM = 0
         store.setActiveTool('measure')
+        return
+      }
+      // ED: Editar
+      if (e.key.toLowerCase() === 'e') {
+        lastE = performance.now()
+        return
+      }
+      if (e.key.toLowerCase() === 'd' && performance.now() - lastE < 600) {
+        lastE = 0
+        activateTool('edit')
         return
       }
       // AA (like Revit's AL): Alinhar

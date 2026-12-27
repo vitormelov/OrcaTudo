@@ -7,15 +7,16 @@ const n = WHEEL_TOOLS.length
 const at = (deg: number, r = 80) => sliceAt(Math.sin((deg * Math.PI) / 180) * r, -Math.cos((deg * Math.PI) / 180) * r, n)
 
 test('as opções ficam em volta, no sentido horário a partir de cima', () => {
-  assert.deepEqual([0, 60, 120, 180, 240, 300].map((d) => at(d)), [0, 1, 2, 3, 4, 5])
-  assert.equal(at(-29), 0)
-  assert.equal(at(29), 0)
-  assert.equal(at(31), 1)
+  const passo = 360 / n
+  assert.deepEqual(WHEEL_TOOLS.map((_, i) => at(i * passo)), WHEEL_TOOLS.map((_, i) => i))
+  assert.equal(at(-passo / 2 + 1), 0)
+  assert.equal(at(passo / 2 - 1), 0)
+  assert.equal(at(passo / 2 + 1), 1)
 })
 
 test('no meio não escolhe nada; longe da roda continua valendo a direção', () => {
   assert.equal(at(90, 10), null)
-  assert.equal(at(180, 900), 3)
+  assert.equal(at(180, 900), at(180))
 })
 
 test('perto da borda a roda inteira fica na tela', () => {

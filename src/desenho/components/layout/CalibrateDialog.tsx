@@ -27,6 +27,10 @@ export function CalibrateDialog() {
       <form
         className="w-[320px] rounded-[var(--radius-lg)] bg-white p-4 shadow-[var(--shadow-md)]"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Escape') cancel()
+        }}
         onSubmit={(e) => {
           e.preventDefault()
           submit()
@@ -43,10 +47,6 @@ export function CalibrateDialog() {
             inputMode="decimal"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              e.stopPropagation()
-              if (e.key === 'Escape') cancel()
-            }}
             placeholder={unit === 'cm' ? 'ex.: 50' : 'ex.: 0,50'}
             className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]"
           />

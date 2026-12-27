@@ -16,6 +16,7 @@ import {
   type OpeningRange,
 } from '@/geometry/wall'
 import { useEditorStore } from '@/store/editorStore'
+import { trackDrag } from '@/modules/drag'
 import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { formatNumber } from '@/utils/format'
@@ -291,18 +292,16 @@ function OpeningMesh({
       s.previewElementProps(element.id, { offset })
       moved = true
     }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
+    const onEnd = (cancelled: boolean) => {
       gl.domElement.style.cursor = ''
       setDragging(false)
-      if (moved) {
+      if (moved && cancelled) useEditorStore.getState().setElements(before, false)
+      else if (moved) {
         useEditorStore.getState().commitPreview(before)
         markDragEnd()
       }
     }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    trackDrag(onMove, onEnd)
     gl.domElement.style.cursor = 'grabbing'
     setDragging(true)
   }

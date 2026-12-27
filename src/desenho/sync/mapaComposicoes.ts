@@ -49,7 +49,11 @@ export const MAPA_COMPOSICOES: MapaComposicao[] = [
   { desenho: '01.005.001', seinfra: 'C1630', confianca: 'boa' },
 
   // ── Canteiro: barracões, contêineres, vias, centrais ─────────────────────
-  { desenho: '01.006.001', seinfra: 'C0369', confianca: 'aproximada', obs: 'SEINFRA só tem barracão aberto por m² (ou escritório A1–A5 por unidade)' },
+  { desenho: '01.006.001', seinfra: 'C0369', confianca: 'boa', obs: 'barracão aberto: paredes e piso entram como serviços à parte' },
+  { desenho: '01.006.002', seinfra: 'C2316', confianca: 'aproximada', obs: 'fechamento do tapume de compensado 6 mm; já inclui abertura e portão' },
+  { desenho: '01.006.003', seinfra: 'C3974', confianca: 'aproximada', obs: 'fechamento do tapume de chapa galvanizada, com ferragem de portão' },
+  { desenho: '01.006.004', seinfra: 'C3538', confianca: 'boa' },
+  { desenho: '01.006.005', seinfra: 'C3544', confianca: 'aproximada', fator: 0.6494, obs: 'janela de 1,40 × 1,10 m por unidade: área ÷ 1,54' },
   { desenho: '01.006.010', seinfra: 'C1622', confianca: 'aproximada', obs: 'ligação provisória de água e sanitário; não inclui as louças' },
   { desenho: '01.007.001', seinfra: 'C4997', confianca: 'aproximada', obs: 'contêiner escritório já com banheiro' },
   { desenho: '01.007.002', seinfra: 'C4997', confianca: 'aproximada', fator: 2, obs: 'SEINFRA só tem o de 6 m: dois módulos dão os 12 m' },
@@ -63,7 +67,7 @@ export const MAPA_COMPOSICOES: MapaComposicao[] = [
   { desenho: '01.008.001', seinfra: 'C1605', confianca: 'aproximada', fator: 0.1, obs: 'SEINFRA em m³: área × 0,10' },
   { desenho: '01.008.010', seinfra: 'C1847', confianca: 'aproximada', obs: 'piso de concreto fck 13,5 e = 7 cm (desenho: e = 8 cm)' },
   { desenho: '01.009.001', seinfra: null, confianca: 'propria', composta: [['C2318', 1], ['C0837', 0.05]], obs: 'tábuas e pontaletes mais lastro de concreto de 5 cm' },
-  { desenho: '01.009.010', seinfra: 'C0369', confianca: 'aproximada', obs: 'barracão aberto por m²' },
+  { desenho: '01.009.010', seinfra: 'C0369', confianca: 'boa', obs: 'barracão aberto por m²; piso à parte' },
   { desenho: '01.009.020', seinfra: null, confianca: 'propria', obs: 'locação de equipamento' },
   { desenho: '01.009.030', seinfra: null, confianca: 'propria', obs: 'locação de equipamento' },
   { desenho: '01.009.031', seinfra: null, confianca: 'propria', composta: [['I0197', 12], ['I0529', 1.5], ['I1724', 0.5], ['I0498', 6], ['I2543', 3]] },

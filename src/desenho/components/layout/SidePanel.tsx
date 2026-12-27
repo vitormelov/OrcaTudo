@@ -38,6 +38,8 @@ import { slabMeasures } from '@/modules/structure/slab'
 import { siteMeasures } from '@/modules/site'
 import { tapumeMeasures } from '@/modules/site/tapume'
 import { NumberField, TextField, inputClass } from '@/components/ui/fields'
+import { PropertyInput } from '@/components/ui/PropertyInput'
+import { canEdit, openEditor } from '@/components/edit/elementEditorStore'
 import { CompositionRow, costByType, TypeSplitBar } from '@/components/budget/CompositionRow'
 import { CATEGORY_LABELS } from '@/data/costCatalog'
 import type { ElementRecord, Vec2 } from '@/types'
@@ -173,6 +175,18 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
 
       <CostBadge value={costOf([element.id])} onClick={onShowCost} />
 
+      {/* Parede and piso have their own card with the way to the builder. */}
+      {element.type !== 'wall' && element.type !== 'floor' && canEdit(element) && (
+        <button
+          type="button"
+          onClick={() => openEditor(element.id)}
+          title="Também na roda de atalhos (E D)"
+          className="rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-white transition hover:opacity-90"
+        >
+          Editar com prévia
+        </button>
+      )}
+
       {liveStats.length > 0 && (
         <div className="rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2.5">
           {liveStats.map((s) => (
@@ -196,38 +210,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
               {field.label}
               {field.unit ? ` (${field.unit})` : ''}
             </Label>
-            {field.type === 'select' ? (
-              <select
-                className={inputClass}
-                value={String(value ?? '')}
-                onChange={(e) =>
-                  updateElementProps(element.id, { [field.key]: e.target.value })
-                }
-              >
-                {(typeof field.options === 'function' ? field.options(element) : field.options)?.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            ) : field.type === 'color' ? (
-              <input
-                type="color"
-                className="h-9 w-full cursor-pointer rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-white"
-                value={String(value ?? '#cccccc')}
-                onChange={(e) =>
-                  updateElementProps(element.id, { [field.key]: e.target.value })
-                }
-              />
-            ) : (
-              <NumberField
-                value={Number(value ?? 0)}
-                min={field.min}
-                max={field.max}
-                step={field.step ?? 0.01}
-                onCommit={(n) => updateElementProps(element.id, { [field.key]: n })}
-              />
-            )}
+            <PropertyInput field={field} element={element} value={value} onChange={(v) => updateElementProps(element.id, { [field.key]: v })} />
           </div>
         )
       })}

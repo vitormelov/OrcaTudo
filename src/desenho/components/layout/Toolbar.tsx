@@ -52,13 +52,14 @@ export function Toolbar() {
               aria-label={tool.label}
               aria-pressed={active}
               title={enabled ? `${tool.label} (${EDIT_SHORTCUTS[tool.id]})` : `${tool.label}: não se usa neste pacote`}
-              className={`flex h-8 items-center justify-center rounded-[var(--radius-sm)] transition-all duration-[var(--transition)] disabled:opacity-30 ${
+              className={`flex h-8 items-center justify-center ${tool.id === 'edit' ? 'col-span-2' : ''} rounded-[var(--radius-sm)] transition-all duration-[var(--transition)] disabled:opacity-30 ${
                 active
                   ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] shadow-[var(--shadow-sm)]'
                   : 'text-[var(--color-text-muted)] enabled:hover:bg-[var(--color-bg)] enabled:hover:text-[var(--color-text)]'
               }`}
             >
               <ToolIcon name={tool.icon} />
+              {tool.id === 'edit' && <span className="text-[11px] font-medium">Editar</span>}
             </button>
           )
         })}

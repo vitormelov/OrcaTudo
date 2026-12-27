@@ -1,8 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { createContext, useContext, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { Mat, Rod, Wheel } from '@/modules/site/vehicles'
 import { SurfaceMaterial } from '@/modules/appearance'
 import type { ElementRecord } from '@/types'
+import { LayerMaterial } from '@/modules/floor/LayerMaterial'
+import { GUARITA_LINTEL, GUARITA_SILL, HALF_WALL, SHED_FLOORS, SHED_WALLS, shedLayout, type ShedFloor, type ShedSpec, type ShedWall } from '@/modules/site/shed'
 
 /*
  * Detailed canteiro models: containers (corrugated walls, steel frame, cargo doors,
@@ -352,23 +354,142 @@ export function ArmacaoSet({ w, d, ghost }: { w: number; d: number; ghost?: bool
   )
 }
 
-// ---------------------------------------------------------------- barracão de madeira
+// ---------------------------------------------------------------- barracão
 
-export type BarracaoUse = ContainerUse | 'cimento'
+/** Set in the edit dialog's preview: no roof, so the floor and the inside show. */
+export const Roofless = createContext(false)
+
+const WALL_SURFACE: Record<ShedWall, 'compensado' | 'telha_metalica' | 'bloco_ceramico'> = {
+  compensado: 'compensado',
+  metalica: 'telha_metalica',
+  bloco: 'bloco_ceramico',
+}
+
+export function ShedFloorMaterial({ floor, ghost }: { floor: ShedFloor; ghost?: boolean }) {
+  switch (floor) {
+    case 'terra':
+      return <LayerMaterial look="granulado" color="#a9845a" ghost={ghost} />
+    case 'brita':
+      return <LayerMaterial look="brita" color="#b4b0a8" ghost={ghost} />
+    case 'ceramica':
+      return <LayerMaterial look="ceramica" color="#ece7dc" ghost={ghost} />
+    default:
+      return <LayerMaterial look="argamassa" color="#b3aca0" ghost={ghost} />
+  }
+}
+
+/** Floor from the ground up: under the ceramic, the contrapiso shows on the edges. */
+function ShedFloorSlab({ floor, size: [w, h, d], ghost }: { floor: ShedFloor; size: V3; ghost?: boolean }) {
+  const top = floor === 'ceramica' ? 0.015 : 0
+  return (
+    <group>
+      <mesh position={[0, (h - top) / 2, 0]} raycast={noRaycast}>
+        <boxGeometry args={[w, h - top, d]} />
+        <ShedFloorMaterial floor={top ? 'contrapiso' : floor} ghost={ghost} />
+      </mesh>
+      {top > 0 && (
+        <mesh position={[0, h - top / 2, 0]} raycast={noRaycast}>
+          <boxGeometry args={[w, top, d]} />
+          <ShedFloorMaterial floor={floor} ghost={ghost} />
+        </mesh>
+      )}
+    </group>
+  )
+}
+
+/** What is inside, by use. Drawn only where it can be seen. */
+function ShedContents({ shed }: { shed: ShedSpec }) {
+  const { length: L, depth: D, use } = shed
+  if (L < 2 || D < 2) return null
+  switch (use) {
+    case 'refeitorio': {
+      const n = Math.max(1, Math.floor((D - 0.6) / 1.9))
+      const len = Math.min(L - 1.2, 8)
+      return (
+        <>
+          {Array.from({ length: n }, (_, i) => (
+            <group key={i} position={[0, 0, (i - (n - 1) / 2) * 1.9]}>
+              <Bench length={len} width={0.75} top={0.76} />
+              {[-1, 1].map((s) => (
+                <group key={s} position={[0, 0, s * 0.62]}>
+                  <Bench length={len} width={0.28} top={0.45} />
+                </group>
+              ))}
+            </group>
+          ))}
+        </>
+      )
+    }
+    case 'cimento': {
+      const nx = Math.max(1, Math.floor((L - 0.4) / 1.4))
+      const nz = Math.max(1, Math.floor((D - 1.2) / 1.2))
+      return (
+        <>
+          {Array.from({ length: nx * nz }, (_, i) => (
+            <group key={i} position={[((i % nx) - (nx - 1) / 2) * 1.4, 0, -D / 2 + 0.7 + Math.floor(i / nx) * 1.2]}>
+              <CementPallet />
+            </group>
+          ))}
+        </>
+      )
+    }
+    case 'almoxarifado':
+      return (
+        <group position={[0, 0, -D / 2 + 0.4]}>
+          {[0.15, 0.75, 1.35].map((y) => (
+            <group key={y} position={[0, y, 0]}>
+              <Box p={[0, 0, 0]} s={[L - 0.6, 0.04, 0.5]} color="#b08155" />
+              {Array.from({ length: Math.floor((L - 1) / 0.8) }, (_, i) => (
+                <Box key={i} p={[-L / 2 + 0.8 + i * 0.8, 0.17, 0]} s={[0.5, 0.3, 0.36]} color={i % 2 ? '#c9a26d' : '#8fa3b5'} />
+              ))}
+            </group>
+          ))}
+          {[-1, 0, 1].map((s) => (
+            <Box key={s} p={[(s * (L - 0.6)) / 2, 0.9, 0]} s={[0.06, 1.8, 0.5]} color="#7c5a36" />
+          ))}
+        </group>
+      )
+    case 'escritorio':
+      return (
+        <group position={[-L / 2 + 1.2, 0, -D / 2 + 0.6]}>
+          <Bench length={1.6} width={0.7} top={0.75} />
+          <Box p={[0, 0.95, -0.1]} s={[0.5, 0.3, 0.03]} color="#0f172a" rough={0.3} />
+          <Box p={[0, 0.45, 0.65]} s={[0.42, 0.06, 0.42]} color="#1f2937" />
+          <Box p={[0, 0.22, 0.65]} s={[0.06, 0.44, 0.06]} color="#6b7280" metal={0.6} />
+          <Box p={[0, 0.75, 0.86]} s={[0.42, 0.5, 0.05]} color="#1f2937" />
+        </group>
+      )
+    case 'banheiro':
+      return (
+        <>
+          {Array.from({ length: Math.max(1, Math.floor((L - 0.2) / 1.1)) }, (_, i) => (
+            <group key={i} position={[-L / 2 + 0.6 + i * 1.1, 0, -D / 2 + 0.4]}>
+              <Box p={[0, 0.2, 0.12]} s={[0.36, 0.4, 0.5]} color="#f8fafc" rough={0.25} />
+              <Box p={[0, 0.55, -0.16]} s={[0.4, 0.35, 0.16]} color="#f1f5f9" rough={0.25} />
+              <Box p={[0.55, 0.95, 0.3]} s={[0.03, 1.9, 1.2]} color="#c99a62" />
+            </group>
+          ))}
+        </>
+      )
+    default:
+      return null
+  }
+}
 
 /**
- * Barracão built on site: cimentado floor, compensado walls on pontaletes, meia-água roof of
- * fibrocimento sloping to the back, door and windows by use. Length along X, front = +Z.
- * The depósito de cimento is closed: double door, no windows, raised estrado inside.
+ * Barracão built on site: floor, walls (up to the roof, half height or none) and a meia-água
+ * roof of fibrocimento, higher at the front. Length along X, front = +Z.
+ * The depósito de cimento has a double door and no windows.
  */
-export function BarracaoModel({ length: L, depth: D, height: H, color, use, element, ghost }: { length: number; depth: number; height: number; color: string; use: BarracaoUse; element?: ElementRecord; ghost?: boolean }) {
-  const floor = 0.12
-  const t = 0.04
-  const rise = Math.min(0.6, D * 0.12)
+export function BarracaoModel({ shed, color, element, ghost }: { shed: ShedSpec; color: string; element?: ElementRecord; ghost?: boolean }) {
+  const { length: L, depth: D, height: H, use, closure } = shed
+  const roofless = useContext(Roofless)
+  const { floorH: floor, wallH, rise, door, windows, highWindows } = shedLayout(shed)
+  const t = SHED_WALLS[shed.wall].thickness
   const post = '#6b4a2b'
-  const wall = (
-    <SurfaceMaterial kind="compensado" element={element} color={color} ghost={ghost} />
-  )
+  const full = closure === 'fechado'
+  const half = closure === 'meia'
+  const wall = <SurfaceMaterial kind={WALL_SURFACE[shed.wall]} element={element} color={color} ghost={ghost} />
   const gable = useMemo(() => {
     const sh = new THREE.Shape()
     sh.moveTo(-D / 2, 0)
@@ -377,74 +498,133 @@ export function BarracaoModel({ length: L, depth: D, height: H, color, use, elem
     sh.closePath()
     const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false })
     g.translate(0, 0, -t / 2)
-    g.rotateY(Math.PI / 2)
+    g.rotateY(-Math.PI / 2)
     return g
-  }, [D, rise])
-  const wallH = H - floor
+  }, [D, rise, t])
+  useEffect(() => () => gable.dispose(), [gable])
   const front = D / 2 + 0.005
-  const wide = use === 'almoxarifado' || use === 'cimento'
-  const doorW = wide ? 1.6 : 0.9
-  const doorX = L / 2 - 0.4 - doorW / 2
-  const windows =
-    use === 'escritorio' || use === 'refeitorio'
-      ? Array.from({ length: Math.max(1, Math.floor((L - doorW - 1) / 2.2)) }, (_, i) => -L / 2 + 1.1 + i * 2.2)
-      : use === 'almoxarifado'
-        ? [-L / 2 + 1.1]
-        : []
-  const highWindows = use === 'banheiro' ? Array.from({ length: Math.max(1, Math.floor((L - doorW - 0.6) / 1.1)) }, (_, i) => -L / 2 + 0.7 + i * 1.1) : []
-  const slope = Math.atan2(rise, D + 0.5)
+  const wide = door.leaves === 2
+  const doorW = door.width
+  const slope = Math.atan2(rise, D)
+  // Posts: the corners and, where they carry the roof on their own, one every 3 m or so.
+  const nx = full ? 1 : Math.max(1, Math.ceil(L / 3))
+  const nz = full ? 1 : Math.max(1, Math.ceil(D / 4))
+  const posts: [number, number][] = []
+  for (let i = 0; i <= nx; i++)
+    for (let k = 0; k <= nz; k++) if (i === 0 || i === nx || k === 0 || k === nz) posts.push([-L / 2 + (L * i) / nx, -D / 2 + (D * k) / nz])
+  const roofAt = (z: number) => H + rise * (z / D + 0.5)
+  const h = half ? HALF_WALL : wallH
+  const gapL = door.x - doorW / 2 + L / 2
+  const gapR = L / 2 - door.x - doorW / 2
+
   return (
     <group>
-      {/* piso cimentado */}
-      <Box p={[0, floor / 2, 0]} s={[L + 0.2, floor, D + 0.2]} color="#a8a29e" ghost={ghost} rough={0.95} />
-      {/* paredes de compensado */}
-      {[-1, 1].map((s) => (
-        <mesh key={`l${s}`} position={[0, floor + wallH / 2, (s * (D - t)) / 2]} raycast={noRaycast}>
-          <boxGeometry args={[L, wallH, t]} />
-          {wall}
-        </mesh>
-      ))}
-      {[-1, 1].map((s) => (
-        <mesh key={`e${s}`} position={[(s * (L - t)) / 2, floor + wallH / 2, 0]} raycast={noRaycast}>
-          <boxGeometry args={[t, wallH, D - 2 * t]} />
-          {wall}
-        </mesh>
-      ))}
-      {/* oitões da meia-água (mais alto na frente) */}
-      {[-1, 1].map((s) => (
-        <mesh key={`g${s}`} geometry={gable} position={[(s * (L - t)) / 2, H, 0]} raycast={noRaycast}>
-          {wall}
-        </mesh>
-      ))}
-      <mesh position={[0, H + rise / 2, (D - t) / 2]} raycast={noRaycast}>
-        <boxGeometry args={[L, rise, t]} />
-        {wall}
-      </mesh>
-      {/* pontaletes nos cantos e mata-juntas */}
-      {[-1, 1].flatMap((sx) =>
-        [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[(sx * (L + 0.02)) / 2, floor + wallH / 2, (sz * (D + 0.02)) / 2]} s={[0.08, wallH, 0.08]} color={post} ghost={ghost} />),
+      <ShedFloorSlab floor={shed.floor} size={[L + 0.2, floor, D + 0.2]} ghost={ghost} />
+
+      {(full || half) && (
+        <>
+          <mesh position={[0, floor + h / 2, -(D - t) / 2]} raycast={noRaycast}>
+            <boxGeometry args={[L, h, t]} />
+            {wall}
+          </mesh>
+          {/* frente: inteira quando fechada (a porta fica por cima); com passagem na meia parede */}
+          {(full ? [[0, L]] : [[-L / 2 + gapL / 2, gapL], [L / 2 - gapR / 2, gapR]])
+            .filter(([, len]) => len > 0.02)
+            .map(([x, len], i) => (
+              <mesh key={i} position={[x, floor + h / 2, (D - t) / 2]} raycast={noRaycast}>
+                <boxGeometry args={[len, h, t]} />
+                {wall}
+              </mesh>
+            ))}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[(s * (L - t)) / 2, floor + h / 2, 0]} raycast={noRaycast}>
+              <boxGeometry args={[t, h, D - 2 * t]} />
+              {wall}
+            </mesh>
+          ))}
+        </>
       )}
+      {/* travessa de arremate da meia parede */}
+      {half && (
+        <>
+          <Box p={[0, floor + h + 0.02, -(D - t) / 2]} s={[L, 0.04, t + 0.05]} color={post} ghost={ghost} />
+          {[-1, 1].map((s) => (
+            <Box key={s} p={[(s * (L - t)) / 2, floor + h + 0.02, 0]} s={[t + 0.05, 0.04, D]} color={post} ghost={ghost} />
+          ))}
+          <Box p={[-L / 2 + gapL / 2, floor + h + 0.02, (D - t) / 2]} s={[gapL, 0.04, t + 0.05]} color={post} ghost={ghost} />
+          <Box p={[L / 2 - gapR / 2, floor + h + 0.02, (D - t) / 2]} s={[gapR, 0.04, t + 0.05]} color={post} ghost={ghost} />
+        </>
+      )}
+
+      {/* oitões da meia-água (mais alto na frente) */}
+      {full && !roofless && (
+        <>
+          {[-1, 1].map((s) => (
+            <mesh key={s} geometry={gable} position={[(s * (L - t)) / 2, H, 0]} raycast={noRaycast}>
+              {wall}
+            </mesh>
+          ))}
+          <mesh position={[0, H + rise / 2, (D - t) / 2]} raycast={noRaycast}>
+            <boxGeometry args={[L, rise, t]} />
+            {wall}
+          </mesh>
+        </>
+      )}
+
+      {/* pontaletes */}
+      {posts.map(([x, z]) => {
+        const top = full ? H : roofAt(z)
+        return <Box key={`${x},${z}`} p={[x * (1 + 0.02 / L), (floor + top) / 2, z * (1 + 0.02 / D)]} s={[0.08, top - floor, 0.08]} color={post} ghost={ghost} />
+      })}
+      {/* sem parede até em cima, as vigas aparecem */}
+      {!full && !roofless && (
+        <>
+          {[-1, 1].map((s) => (
+            <Box key={s} p={[0, roofAt((s * D) / 2) - 0.06, (s * D) / 2]} s={[L + 0.1, 0.12, 0.06]} color={post} ghost={ghost} />
+          ))}
+          {Array.from({ length: nx + 1 }, (_, i) => -L / 2 + (L * i) / nx).map((x) => (
+            <Box key={x} p={[x, H + rise / 2 - 0.02, 0]} s={[0.06, 0.1, Math.hypot(D, rise)]} r={[-slope, 0, 0]} color={post} ghost={ghost} />
+          ))}
+        </>
+      )}
+      {/* mata-juntas das chapas */}
       {!ghost &&
+        full &&
+        shed.wall === 'compensado' &&
         Array.from({ length: Math.max(0, Math.floor(L / 1.1) - 1) }, (_, i) => -L / 2 + 1.1 * (i + 1)).flatMap((x) =>
-          [-1, 1].map((s) => <Box key={`${x}${s}`} p={[x, floor + wallH / 2, s * (D / 2 + 0.012)]} s={[0.06, wallH, 0.02]} color={shade(color === '#ffffff' ? '#c99a62' : '#c99a62', 0.75)} />),
+          [-1, 1].map((s) => <Box key={`${x}${s}`} p={[x, floor + wallH / 2, s * (D / 2 + 0.012)]} s={[0.06, wallH, 0.02]} color={shade('#c99a62', 0.75)} />),
         )}
+
       {/* cobertura em fibrocimento, caindo para os fundos */}
-      <mesh position={[0, H + rise / 2 + 0.05, 0]} rotation={[slope, 0, 0]} raycast={noRaycast}>
-        <boxGeometry args={[L + 0.5, 0.03, Math.hypot(D + 0.5, rise)]} />
-        <SurfaceMaterial kind="fibrocimento" element={element} color={shade(color, 0.78)} ghost={ghost} />
-      </mesh>
-      <Box p={[0, H + rise + 0.02, D / 2 + 0.26]} s={[L + 0.5, 0.15, 0.03]} color={post} ghost={ghost} />
+      {!roofless && (
+        <>
+          <mesh position={[0, H + rise / 2 + 0.05, 0]} rotation={[-slope, 0, 0]} raycast={noRaycast}>
+            <boxGeometry args={[L + 0.5, 0.03, Math.hypot(D, rise) + 0.5]} />
+            <SurfaceMaterial kind="fibrocimento" element={element} color={shade(color, 0.78)} ghost={ghost} />
+          </mesh>
+          <Box p={[0, H + rise + 0.06, D / 2 + 0.26]} s={[L + 0.5, 0.15, 0.03]} color={post} ghost={ghost} />
+        </>
+      )}
+
+      {!ghost && (!full || roofless) && (
+        <group position={[0, floor, 0]}>
+          <ShedContents shed={shed} />
+        </group>
+      )}
+
       {/* porta (dupla no almoxarifado e no depósito de cimento) */}
-      <group position={[doorX, floor, front]}>
-        <Box p={[0, 1.07, 0.01]} s={[doorW + 0.12, 2.16, 0.03]} color={post} ghost={ghost} />
-        {(wide ? [-1, 1] : [0]).map((s) => (
-          <group key={s} position={[(s * doorW) / 4, 1.05, 0.025]}>
-            <Box p={[0, 0, 0]} s={[wide ? doorW / 2 - 0.03 : doorW - 0.06, 2.06, 0.03]} color="#8b5e34" ghost={ghost} />
-            <Box p={[0, 0, 0.02]} s={[0.04, 1.9, 0.01]} r={[0, 0, wide ? s * 0.45 : 0.45]} color="#6b4a2b" ghost={ghost} />
-            <Box p={[wide ? -s * (doorW / 4 - 0.1) : doorW / 2 - 0.12, 0, 0.03]} s={[0.1, 0.03, 0.03]} color="#334155" ghost={ghost} metal={0.8} />
-          </group>
-        ))}
-      </group>
+      {full && (
+        <group position={[door.x, floor, front]}>
+          <Box p={[0, 1.07, 0.01]} s={[doorW + 0.12, 2.16, 0.03]} color={post} ghost={ghost} />
+          {(wide ? [-1, 1] : [0]).map((s) => (
+            <group key={s} position={[(s * doorW) / 4, 1.05, 0.025]}>
+              <Box p={[0, 0, 0]} s={[wide ? doorW / 2 - 0.03 : doorW - 0.06, 2.06, 0.03]} color="#8b5e34" ghost={ghost} />
+              <Box p={[0, 0, 0.02]} s={[0.04, 1.9, 0.01]} r={[0, 0, wide ? s * 0.45 : 0.45]} color="#6b4a2b" ghost={ghost} />
+              <Box p={[wide ? -s * (doorW / 4 - 0.1) : doorW / 2 - 0.12, 0, 0.03]} s={[0.1, 0.03, 0.03]} color="#334155" ghost={ghost} metal={0.8} />
+            </group>
+          ))}
+        </group>
+      )}
       {/* janelas com folhas de vidro */}
       {windows.map((x) => (
         <group key={x} position={[x, floor + 1.55, front]}>
@@ -461,8 +641,8 @@ export function BarracaoModel({ length: L, depth: D, height: H, color, use, elem
         </group>
       ))}
       {/* depósito de cimento: placa na frente */}
-      {use === 'cimento' && (
-        <Box p={[doorX - doorW / 2 - 0.7, floor + 1.7, front + 0.02]} s={[0.9, 0.3, 0.02]} color="#f8fafc" ghost={ghost} />
+      {full && use === 'cimento' && L > 3.2 && (
+        <Box p={[door.x - doorW / 2 - 0.7, floor + 1.7, front + 0.02]} s={[0.9, 0.3, 0.02]} color="#f8fafc" ghost={ghost} />
       )}
     </group>
   )
@@ -516,16 +696,18 @@ function useSignTexture(text: string, ink: string) {
  * passa-documentos on the front, desk and chair inside, split on the back and a light over
  * the door. Length along X, front = +Z, y = 0 is the ground.
  */
-export function GuaritaModel({ length: L, depth: D, height: H, color, element, ghost }: { length: number; depth: number; height: number; color: string; element?: ElementRecord; ghost?: boolean }) {
-  const base = 0.15
+export function GuaritaModel({ shed, color, element, ghost }: { shed: ShedSpec; color: string; element?: ElementRecord; ghost?: boolean }) {
+  const { length: L, depth: D, height: H } = shed
+  const roofless = useContext(Roofless)
+  const base = SHED_FLOORS[shed.floor].height
   const t = 0.05
   const wallH = H - base
-  const sill = 1.0 // peitoril
-  const head = wallH - 0.3 // verga
+  const sill = GUARITA_SILL // peitoril
+  const head = wallH - GUARITA_LINTEL // verga
   const glassH = head - sill
   const alu = '#334155'
   const fascia = shade(color, 0.7)
-  const wall = <SurfaceMaterial kind="compensado" element={element} color={color} ghost={ghost} />
+  const wall = <SurfaceMaterial kind={WALL_SURFACE[shed.wall]} element={element} color={color} ghost={ghost} />
   const doorW = 0.8
   const doorZ = -D / 2 + t + 0.1 + doorW / 2 // door on the +X end, near the back
   const yMid = (a: number, b: number) => base + (a + b) / 2
@@ -569,7 +751,7 @@ export function GuaritaModel({ length: L, depth: D, height: H, color, element, g
   return (
     <group>
       {/* base de concreto e degrau na porta */}
-      <Box p={[0, base / 2, 0]} s={[L + 0.3, base, D + 0.3]} color="#b8b2aa" ghost={ghost} rough={0.95} />
+      <ShedFloorSlab floor={shed.floor} size={[L + 0.3, base, D + 0.3]} ghost={ghost} />
       <Box p={[L / 2 + 0.35, base / 4, doorZ]} s={[0.4, base / 2, doorW + 0.3]} color="#a8a29e" ghost={ghost} rough={0.95} />
 
       {/* frente, fundos e lateral −X envidraçadas; lateral +X com a porta */}
@@ -602,6 +784,8 @@ export function GuaritaModel({ length: L, depth: D, height: H, color, element, g
         [-1, 1].map((sz) => <Box key={`${sx}${sz}`} p={[(sx * L) / 2, yMid(0, wallH), (sz * D) / 2]} s={[0.09, wallH, 0.09]} color={alu} ghost={ghost} metal={0.5} rough={0.4} />),
       )}
 
+      {!roofless && (
+        <>
       {/* laje com beiral, platibanda colorida e placa PORTARIA */}
       <Box p={[0, H + 0.06, 0]} s={[L + 0.8, 0.12, D + 0.8]} color="#e7e5e4" ghost={ghost} rough={0.9} />
       {[-1, 1].map((s) => (
@@ -614,6 +798,9 @@ export function GuaritaModel({ length: L, depth: D, height: H, color, element, g
         <boxGeometry args={[Math.min(L * 0.75, 1.5), 0.24, 0.02]} />
         {ghost ? <Mat color="#f8fafc" ghost /> : <meshStandardMaterial map={sign} roughness={0.45} />}
       </mesh>
+
+        </>
+      )}
 
       {/* luminária sobre a porta */}
       <group position={[L / 2 + 0.38, H - 0.02, doorZ]}>

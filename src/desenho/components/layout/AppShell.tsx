@@ -11,6 +11,7 @@ import { BudgetView } from '@/components/budget/BudgetView'
 import { AplicarNaEap } from '@/components/layout/AplicarNaEap'
 import { WallBuilder } from '@/components/wall/WallBuilder'
 import { FloorBuilder } from '@/components/floor/FloorBuilder'
+import { ElementEditor } from '@/components/edit/ElementEditor'
 import type { WorkspaceId } from '@/types'
 
 const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
@@ -158,6 +159,7 @@ export function AppShell() {
       </div>
       <WallBuilder />
       <FloorBuilder />
+      <ElementEditor />
       {inBudget && (
         <main className="min-h-0 flex-1">
           <BudgetView />

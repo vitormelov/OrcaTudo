@@ -14,6 +14,7 @@ export const caption = 'mb-1 block text-xs text-[var(--color-text-muted)]'
 export function BuilderFrame({
   label,
   dirty,
+  peelLabel = 'Mostrar camadas',
   onClose,
   preview,
   note,
@@ -23,6 +24,8 @@ export function BuilderFrame({
   label: string
   /** Something would be lost by closing: asks first */
   dirty: boolean
+  /** The second switch of the preview; null = there is none */
+  peelLabel?: string | null
   onClose: () => void
   preview: (view: { spin: boolean; peel: boolean }) => React.ReactNode
   /** Small remark over the preview */
@@ -36,13 +39,12 @@ export function BuilderFrame({
   const [discarding, setDiscarding] = useState(false)
 
   const tryClose = () => (dirty ? setDiscarding(true) : onClose())
-  const tryCloseRef = useRef(tryClose)
-  tryCloseRef.current = tryClose
+  // Esc once stops (asking first when something would be lost); again, leaves for good.
+  const onEsc = useRef(tryClose)
+  onEsc.current = discarding ? onClose : tryClose
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // In a field, Esc only gives up that edit.
-      const tag = (e.target as HTMLElement | null)?.tagName
-      if (e.key === 'Escape' && tag !== 'INPUT' && tag !== 'SELECT') tryCloseRef.current()
+      if (e.key === 'Escape' && !e.repeat) onEsc.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -62,7 +64,7 @@ export function BuilderFrame({
           <div className="absolute inset-x-3 bottom-3 flex items-center gap-2">
             {[
               { label: spin ? 'Parar' : 'Girar', on: spin, act: () => setSpin((v) => !v) },
-              { label: 'Mostrar camadas', on: peel, act: () => setPeel((v) => !v) },
+              ...(peelLabel ? [{ label: peelLabel, on: peel, act: () => setPeel((v) => !v) }] : []),
             ].map((b, i) => (
               <button
                 key={i}
@@ -83,8 +85,8 @@ export function BuilderFrame({
           <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--color-border)] px-5 py-3">
             {discarding ? (
               <>
-                <span className="mr-auto text-sm">Sair sem guardar o que você montou?</span>
-                <Button onClick={() => setDiscarding(false)}>Continuar montando</Button>
+                <span className="mr-auto text-sm">Sair sem guardar o que você mudou? Esc de novo descarta.</span>
+                <Button onClick={() => setDiscarding(false)}>Continuar editando</Button>
                 <Button onClick={onClose} danger>
                   Descartar
                 </Button>

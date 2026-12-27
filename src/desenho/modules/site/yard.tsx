@@ -15,6 +15,8 @@ import { stickyProps } from '@/modules/sticky'
 import { spotCounts } from '@/modules/site/parking'
 import { ArmacaoSet, Betoneira, CementPallet, FormasSet, Telheiro, WaterDrum } from '@/modules/site/siteModels'
 import { SiteLabel } from '@/modules/site/SiteLabel'
+import { floorOf, floorServices, SHED_FLOORS } from '@/modules/site/shed'
+import { ShedFloorMaterial } from '@/modules/site/siteModels'
 
 /*
  * Áreas de apoio do canteiro: baias de agregados (brita e areias), centrais de concreto,
@@ -72,6 +74,7 @@ export function getYardProps(el: ElementRecord) {
     kind,
     material,
     pavement,
+    floor: floorOf(p.floor),
     covered: p.covered === 'sim',
     position: (p.position as Vec2) ?? [0, 0],
     width,
@@ -130,7 +133,7 @@ function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
       {/* piso */}
       <mesh position={[0, 0.04, 0]}>
         <boxGeometry args={[w, 0.08, d]} />
-        {mat(m.kind === 'estacionamento' ? PAVEMENTS[m.pavement].color : SLAB)}
+        {central ? <ShedFloorMaterial floor={m.floor} ghost={ghost} /> : mat(m.kind === 'estacionamento' ? PAVEMENTS[m.pavement].color : SLAB)}
         {!ghost && <Edges color="#64748b" />}
         {selected && <SelectionEdges />}
       </mesh>
@@ -258,8 +261,8 @@ export const yardModule: ElementModule = {
   type: 'yard',
   label: 'Área de apoio do canteiro',
   package: 'terreno',
-  defaultProps: { kind: 'baia', material: 'areia_media', position: [0, 0], rotation: '0', months: 12, pavement: 'brita', covered: 'nao' },
-  stickyProps: ['material', 'months', 'pavement', 'covered'],
+  defaultProps: { kind: 'baia', material: 'areia_media', position: [0, 0], rotation: '0', months: 12, pavement: 'brita', covered: 'nao', floor: 'contrapiso' },
+  stickyProps: ['material', 'months', 'pavement', 'covered', 'floor'],
   defaultName: () => 'Área de apoio',
   create: ({ props, name, relations, placement }) => {
     const kind: YardKind = (props?.kind as YardKind) in YARD_KINDS ? (props?.kind as YardKind) : 'baia'
@@ -288,6 +291,7 @@ export const yardModule: ElementModule = {
     const name = yardLabel(el).toLowerCase()
     const line = (code: string, qty: number, reason: string) =>
       because(lineFromCatalog(ctx.catalog, code, qty, 'canteiro', el.id, el.type), reason)
+    const floor = floorServices(m.floor, m.area, name).map((s) => line(s.code, s.quantity, s.reason))
     const size = `${f2(m.width)} × ${f2(m.depth)} m = ${f2(m.area)} m²`
     switch (m.kind) {
       case 'baia':
@@ -300,17 +304,20 @@ export const yardModule: ElementModule = {
       case 'central_concreto':
         return compactLines([
           { ...line(CODES.telheiro, m.area, `${name}: telheiro ${size}`)!, primary: true },
+          ...floor,
           line(CODES.betoneira, m.months, `betoneira 400 l por ${m.months} meses`),
         ])
       case 'central_forma':
         return compactLines([
           { ...line(CODES.telheiro, m.area, `${name}: telheiro ${size}`)!, primary: true },
+          ...floor,
           line(CODES.bancada, 1, 'bancada de carpintaria'),
           line(CODES.serra, m.months, `serra circular de bancada por ${m.months} meses`),
         ])
       case 'central_armacao':
         return compactLines([
           { ...line(CODES.telheiro, m.area, `${name}: telheiro ${size}`)!, primary: true },
+          ...floor,
           line(CODES.bancada, 1, 'bancada de corte e dobra'),
           line(CODES.dobra, m.months, `policorte e dobradeira de vergalhões por ${m.months} meses`),
         ])
@@ -346,6 +353,13 @@ export const yardModule: ElementModule = {
       type: 'select',
       options: (Object.keys(PAVEMENTS) as Pavement[]).map((k) => ({ value: k, label: PAVEMENTS[k].label })),
       showIf: isKind('estacionamento'),
+    },
+    {
+      key: 'floor',
+      label: 'Piso',
+      type: 'select',
+      options: Object.entries(SHED_FLOORS).map(([value, f]) => ({ value, label: f.label })),
+      showIf: isKind('central_concreto', 'central_forma', 'central_armacao'),
     },
     { key: 'width', label: 'Comprimento', type: 'number', unit: 'm', min: 1, max: 100, step: 0.5 },
     { key: 'depth', label: 'Largura', type: 'number', unit: 'm', min: 1, max: 20, step: 0.5 },

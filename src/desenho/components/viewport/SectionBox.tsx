@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import * as THREE from 'three'
+import { trackDrag } from '@/modules/drag'
 import type { ElementRecord, Vec3 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { sectionBounds } from '@/components/viewport/CameraRig'
@@ -261,6 +262,7 @@ function FaceArrow({ axis, side, dir, min, max }: { axis: 0 | 1 | 2; side: 'min'
     if (start == null) return
     const base = side === 'min' ? min[axis] : max[axis]
     const sign = side === 'min' ? -1 : 1
+    const before = { min: useSectionBox.getState().min, max: useSectionBox.getState().max }
     setDragging(true)
     gl.domElement.style.cursor = 'grabbing'
     const onMove = (ev: PointerEvent) => {
@@ -278,14 +280,12 @@ function FaceArrow({ axis, side, dir, min, max }: { axis: 0 | 1 | 2; side: 'min'
         useSectionBox.setState({ max: m })
       }
     }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
+    const onEnd = (cancelled: boolean) => {
+      if (cancelled) useSectionBox.setState(before)
       setDragging(false)
       gl.domElement.style.cursor = ''
     }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
+    trackDrag(onMove, onEnd)
   }
 
   const color = hover || dragging ? '#1d4ed8' : '#3b82f6'
