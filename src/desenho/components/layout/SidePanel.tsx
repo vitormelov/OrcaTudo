@@ -794,8 +794,9 @@ function QuickStart() {
         </p>
       ) : (
         <p>
-          Use <b>Cômodo (2)</b>: dois cliques criam piso + 4 paredes. Depois insira portas e
-          janelas clicando nas paredes. O orçamento atualiza sozinho.
+          Comece pela <b>Parede (2)</b>: clique canto a canto e feche no ponto inicial. Depois
+          desenhe o <b>Piso (3)</b> e insira portas e janelas clicando nas paredes. O orçamento
+          atualiza sozinho.
         </p>
       )}
     </div>

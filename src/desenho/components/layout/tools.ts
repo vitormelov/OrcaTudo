@@ -152,9 +152,8 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
   ],
   arquitetura: [
     { id: 'select', label: 'Selecionar', icon: 'select' },
-    { id: 'room.draw', label: 'Cômodo', icon: 'room' },
-    { id: 'floor.draw', label: 'Piso', icon: 'floor' },
     { id: 'wall.draw', label: 'Parede', icon: 'wall' },
+    { id: 'floor.draw', label: 'Piso', icon: 'floor' },
     { id: 'ceiling.create', label: 'Forro', icon: 'ceiling' },
     { id: 'door.place', label: 'Porta', icon: 'door' },
     { id: 'window.place', label: 'Janela', icon: 'window' },
