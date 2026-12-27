@@ -62,7 +62,7 @@ export function ViewCube() {
     <div
       role="group"
       aria-label="Cubo de vistas"
-      className="absolute right-4 top-16 z-20 flex w-[104px] select-none flex-col items-center"
+      className="absolute right-3 top-2 z-20 flex w-[104px] select-none flex-col items-center"
       onPointerDown={(e) => {
         if (e.button === 0) drag.current = { x: e.clientX, y: e.clientY, moved: false }
       }}
@@ -126,9 +126,6 @@ export function ViewCube() {
           ))}
         </div>
       </div>
-      <p className="pointer-events-none whitespace-nowrap rounded-full bg-white/90 px-2 text-center text-[11px] leading-4 text-[var(--color-text-muted)]">
-        <b className="text-[var(--color-text)]">{mode === '3d' ? '3D' : mode === 'planta' ? 'Planta' : 'Corte'}</b>
-      </p>
       <p
         ref={(el) => {
           link.name = el

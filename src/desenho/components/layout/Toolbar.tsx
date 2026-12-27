@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useEditorStore, type FootingPreset } from '@/store/editorStore'
+import { Flyout } from '@/components/ui/Flyout'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { tryCreateCeilingFromSelection } from '@/modules'
 import { EDIT_SHORTCUTS, EDIT_TOOLS, hasEditTool, rememberGroupTool, TOOLS_BY_PACKAGE, type ToolEntry } from '@/components/layout/tools'
@@ -200,27 +201,8 @@ function GroupFlyout({
   onClose: () => void
   onPick: (id: string) => void
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    const t = setTimeout(() => window.addEventListener('mousedown', onDown))
-    window.addEventListener('keydown', onKey)
-    return () => {
-      clearTimeout(t)
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
   return (
-    <div
-      ref={ref}
-      role="menu"
-      style={{ top, left }}
-      className="fixed z-50 w-60 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white p-1.5 shadow-[var(--shadow-md)]"
-    >
+    <Flyout top={top} left={left} label={group.label} onClose={onClose} className="w-60 p-1.5">
       <p className="px-2 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
         {group.label}
       </p>
@@ -241,7 +223,7 @@ function GroupFlyout({
           </button>
         )
       })}
-    </div>
+    </Flyout>
   )
 }
 
@@ -259,30 +241,9 @@ function FootingFlyout({
 }) {
   const preset = useEditorStore((s) => s.footingPreset)
   const setFootingPreset = useEditorStore((s) => s.setFootingPreset)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    // Defer so the click that opened the flyout doesn't close it.
-    const t = setTimeout(() => window.addEventListener('mousedown', onDown))
-    window.addEventListener('keydown', onKey)
-    return () => {
-      clearTimeout(t)
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
 
   return (
-    <div
-      ref={ref}
-      role="menu"
-      style={{ top, left }}
-      className="fixed z-50 w-64 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white p-2 shadow-[var(--shadow-md)]"
-    >
+    <Flyout top={top} left={left} label="Fundação" onClose={onClose} className="w-64 p-2">
       <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
         Formato
       </p>
@@ -329,7 +290,7 @@ function FootingFlyout({
       <p className="mt-1 border-t border-[var(--color-border)] px-2 pt-2 text-[11px] leading-snug text-[var(--color-text-muted)]">
         Tudo pode ser trocado depois nas Características: chanfros, cálice, estacas…
       </p>
-    </div>
+    </Flyout>
   )
 }
 

@@ -57,6 +57,7 @@ O `.env` é opcional: `src/firebase/config.js` já tem os valores padrão.
 
 - Editor 3D na aba Desenho, com a guarita e o giro de 90°.
 - "Desenho" no cabeçalho do site (`/desenho`, `src/components/Desenhos.js`): escolhe o orçamento a desenhar.
+- Tela: barra de vista fixa em cima (`ViewBar.tsx`), linha de instrução embaixo (`StatusBar` em `Viewport.tsx`). Não pôr nada fixo flutuando sobre o desenho; opção nova entra em "Exibir" ou num `BarMenu`.
 - Esc para qualquer ação, inclusive arrastos: todo arrasto novo usa `trackDrag` (`src/desenho/modules/drag.ts`).
 - "Aplicar na EAP", com resumo, pendências e selos "Desenho" / "Desenho · editada".
 - De-para de 218 serviços do desenho para a SEINFRA.

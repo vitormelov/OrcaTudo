@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { Flyout } from '@/components/ui/Flyout'
 import type { SavedType } from '@/modules/typeLibrary'
 
 /** Menu of a drawing button: which saved one to draw with, and the way to the builder. */
@@ -39,23 +40,6 @@ export function SavedTypesFlyout<T extends SavedType>({
   onClose: () => void
 }) {
   const [removing, setRemoving] = useState<string | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose()
-    }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    // Defer so the click that opened the menu doesn't close it.
-    const t = setTimeout(() => window.addEventListener('mousedown', onDown))
-    window.addEventListener('keydown', onKey)
-    return () => {
-      clearTimeout(t)
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [onClose])
-
   const then = (act: () => void) => () => {
     act()
     onClose()
@@ -65,13 +49,7 @@ export function SavedTypesFlyout<T extends SavedType>({
   const small = 'rounded px-1 py-0.5 text-[11px] text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
 
   return (
-    <div
-      ref={ref}
-      role="menu"
-      aria-label={label}
-      style={{ top, left, maxHeight: `calc(100vh - ${top + 12}px)` }}
-      className="fixed z-50 flex w-80 flex-col rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white p-1.5 shadow-[var(--shadow-md)]"
-    >
+    <Flyout top={top} left={left} label={label} onClose={onClose} className="flex w-72 flex-col p-1.5">
       <p className="px-2 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Desenhar com</p>
       <button type="button" role="menuitemradio" aria-checked={activeId === null} onClick={then(() => onPick(null))} className={`${row(activeId === null)} shrink-0 grow-0`}>
         <span className="min-w-0">
@@ -125,6 +103,6 @@ export function SavedTypesFlyout<T extends SavedType>({
       >
         {newLabel}
       </button>
-    </div>
+    </Flyout>
   )
 }

@@ -3,7 +3,7 @@ import { useEditorStore } from '@/store/editorStore'
 
 /**
  * Soft tint only on inactive upper levels — no borders.
- * Active level is indicated by the LevelsBar + dot grid, not a selection-like square.
+ * Active level is indicated by the LevelsMenu + dot grid, not a selection-like square.
  */
 export function LevelPlanes() {
   const levels = useEditorStore((s) => s.levels)

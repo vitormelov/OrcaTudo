@@ -51,7 +51,7 @@ export function SidePanel() {
   const [tab, setTab] = useState<Tab>('traits')
 
   return (
-    <aside className="flex h-full w-[360px] shrink-0 flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)]">
+    <aside className="flex h-full w-[320px] shrink-0 flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)]">
       <div className="flex border-b border-[var(--color-border)]">
         <TabButton active={tab === 'traits'} onClick={() => setTab('traits')}>
           Características
@@ -67,7 +67,6 @@ export function SidePanel() {
           <ElementCostPanel />
         )}
       </div>
-      <BudgetLink />
     </aside>
   )
 }
@@ -129,7 +128,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
   if (selected.length === 0) {
     return (
       <div className="flex flex-col gap-3 text-sm leading-relaxed text-[var(--color-text-muted)]">
-        <p>Selecione um elemento no viewport para ver suas características.</p>
+        <p>Clique num objeto do desenho para ver e mudar as características dele.</p>
         <QuickStart />
       </div>
     )
@@ -225,8 +224,11 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       {element.type === 'beam' && <BeamFinishes beam={element} />}
 
       {!isHosted && (
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
-          <p className="mb-2 text-xs font-semibold text-[var(--color-text)]">Pavimento</p>
+        <details className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
+          <summary className="cursor-pointer text-xs font-semibold text-[var(--color-text)]">
+            Pavimento: <span className="font-normal text-[var(--color-text-muted)]">{level?.name ?? '—'}</span>
+          </summary>
+          <div className="h-3" />
           <Label>Nível</Label>
           <select
             className={`${inputClass} mb-3`}
@@ -250,7 +252,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
           <p className="mt-2 text-[11px] text-[var(--color-text-muted)]">
             Elevação absoluta: {formatNumber(worldElev)} m
           </p>
-        </div>
+        </details>
       )}
 
       <button
@@ -741,8 +743,8 @@ function CostBadge({ value, onClick }: { value: number; onClick: () => void }) {
 function QuickStart() {
   const pkg = useEditorStore((s) => s.activePackage)
   return (
-    <div className="rounded-[var(--radius-md)] bg-[var(--color-bg)] px-3 py-2.5 text-xs">
-      <p className="mb-1 font-semibold text-[var(--color-text)]">Comece rápido</p>
+    <details className="text-xs">
+      <summary className="mb-2 cursor-pointer font-semibold text-[var(--color-accent)]">Como começar</summary>
       {pkg === 'terreno' ? (
         <p>
           <b>Terreno (1)</b>: dois cliques nos cantos do lote (limpeza, placa e ligações
@@ -760,7 +762,7 @@ function QuickStart() {
         </p>
       ) : pkg === 'completo' ? (
         <p>
-          <b>Completo</b>: todos os pacotes juntos, tudo sólido. Os botões <b>Pacotes</b> no alto
+          <b>Completo</b>: todos os pacotes juntos, tudo sólido. Os botões de <b>Mostrar</b> no alto
           desligam o que você não quer ver (some da vista). Dá para selecionar, medir, alinhar,
           copiar, mover e apagar qualquer objeto; para desenhar, use a aba da disciplina.
         </p>
@@ -787,7 +789,7 @@ function QuickStart() {
           atualiza sozinho.
         </p>
       )}
-    </div>
+    </details>
   )
 }
 
@@ -1039,23 +1041,5 @@ function ElementCostPanel() {
         </>
       )}
     </div>
-  )
-}
-
-/** The overall total stays one click away, but lives in its own workspace. */
-function BudgetLink() {
-  const total = useEditorStore((s) => s.summary.estimatedTotal)
-  const setActivePackage = useEditorStore((s) => s.setActivePackage)
-  return (
-    <button
-      type="button"
-      onClick={() => setActivePackage('orcamento')}
-      className="flex items-center justify-between border-t border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3 text-left transition hover:bg-[var(--color-accent-soft)]"
-    >
-      <span className="text-sm text-[var(--color-text-muted)]">Orçamento da obra ›</span>
-      <span className="text-base font-bold tabular-nums text-[var(--color-accent)]">
-        {formatCurrency(total)}
-      </span>
-    </button>
   )
 }

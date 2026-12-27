@@ -46,7 +46,7 @@ export function ViewRangeButton({ className }: { className: string }) {
 
   if (!level) return null
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="md:relative">
       <button
         type="button"
         className={`${className} ${open ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : ''}`}

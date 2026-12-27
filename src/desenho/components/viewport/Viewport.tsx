@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { rememberAll } from '@/modules/sticky'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, events as createPointerEvents, useFrame, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { registry } from '@/engine/registry'
@@ -9,21 +9,21 @@ import { useEditorStore } from '@/store/editorStore'
 import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
 import { axisReference, lockToAxis, useAxisLock } from '@/modules/axisLock'
 import { planVisibility, viewRangeOf, visibilityNow } from '@/modules/viewRange'
-import { ViewRangeButton } from '@/components/viewport/ViewRangePanel'
-import { outsideSectionBox, resetSectionBox, SectionBox, toggleSectionBox, useSectionBox } from '@/components/viewport/SectionBox'
+import { outsideSectionBox, SectionBox } from '@/components/viewport/SectionBox'
 import { CameraDistanceTracker } from '@/components/viewport/DotGrid'
 import { EditorCameraControls } from '@/components/viewport/EditorCameraControls'
 import { CameraRig } from '@/components/viewport/CameraRig'
 import { DraftPreview } from '@/components/viewport/DraftPreview'
 import { SnapTracker } from '@/components/viewport/SnapTracker'
 import { LevelPlanes } from '@/components/viewport/LevelPlanes'
-import { LevelsBar } from '@/components/layout/LevelsBar'
+import { ViewBar } from '@/components/viewport/ViewBar'
 import { UnderlayLayer } from '@/components/viewport/UnderlayLayer'
 import { CalibrateDialog } from '@/components/layout/CalibrateDialog'
 import { useUnderlayTool } from '@/modules/underlay/tools'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
 import { trackDrag } from '@/modules/drag'
+import { barButton, barButtonOn, useDismiss } from '@/components/ui/Flyout'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
 import { cancelCopy, confirmCopyPick, copySet, getClipboard, movedPreview, useCopyTool } from '@/modules/copy'
 import { hoverAt, setAlignView, useAlignStore, type Edge } from '@/modules/align'
@@ -32,12 +32,10 @@ import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
 import type { ElementRecord, Vec2, Vec3 } from '@/types'
-import { useSiteLabels } from '@/modules/site/SiteLabel'
 import { PlacementGhost } from '@/components/viewport/PlacementGhost'
 import { SectionLevels } from '@/components/viewport/SectionLevels'
 import { ToolWheel } from './ToolWheel'
 import { ViewCube, ViewCubeSync } from '@/components/viewport/ViewCube'
-import { PackageToggles } from '@/components/viewport/PackageToggles'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
 const DRAW_TOOLS = new Set([
@@ -947,7 +945,7 @@ function CopyPrompt() {
   const count = useEditorStore((s) => s.selectedIds.length)
   if (phase !== 'pick') return null
   return (
-    <div className="pointer-events-auto absolute left-1/2 top-16 z-30 flex -translate-x-1/2 items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white px-4 py-2 text-sm shadow-[var(--shadow-md)]">
+    <div className="pointer-events-auto absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white px-4 py-2 text-sm shadow-[var(--shadow-md)]">
       <span>
         <b>{mode === 'move' ? 'Mover' : 'Copiar'}:</b> selecione os itens (clique, Ctrl+clique ou janela) ·{' '}
         <span className="text-[var(--color-text-muted)]">{count} selecionado(s)</span>
@@ -982,138 +980,88 @@ export function Viewport() {
   const activeToolId = useEditorStore((s) => s.activeToolId)
   const crosshair = isDrawTool(activeToolId) || ELEMENT_TOOLS.has(activeToolId)
 
+  // Bar, drawing and status line one under the other: nothing sits on top of the drawing
+  // but the cube and what is momentary.
   return (
-    <div
-      className="relative h-full w-full overflow-hidden bg-white"
-      style={{ cursor: crosshair ? 'crosshair' : 'default' }}
-    >
-      <LevelsBar />
-      <CalibrateDialog />
-      <MarqueeRect />
-      <CopyPrompt />
-      <Canvas
-        camera={{ position: [12, 14, 12], fov: 45, near: 0.1, far: 500 }}
-        gl={{ antialias: true, alpha: false }}
-        dpr={[1, 1.75]}
-        events={canvasEvents}
-      >
-        <SceneContent />
-      </Canvas>
-      <ViewControls />
-      <ViewCube />
-      <PackageToggles />
-      <ToolWheel />
-      <ViewportHints />
+    <div className="flex h-full w-full flex-col">
+      <ViewBar />
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-white" style={{ cursor: crosshair ? 'crosshair' : 'default' }}>
+        <CalibrateDialog />
+        <MarqueeRect />
+        <CopyPrompt />
+        <Canvas
+          camera={{ position: [12, 14, 12], fov: 45, near: 0.1, far: 500 }}
+          gl={{ antialias: true, alpha: false }}
+          dpr={[1, 1.75]}
+          events={canvasEvents}
+        >
+          <SceneContent />
+        </Canvas>
+        <ViewCube />
+        <ToolWheel />
+        <Notice />
+      </div>
+      <StatusBar />
     </div>
   )
 }
 
-function ViewControls() {
-  const requestCamera = useEditorStore((s) => s.requestCamera)
-  const hiddenTypes = useEditorStore((s) => s.hiddenTypes)
-  const toggleHiddenType = useEditorStore((s) => s.toggleHiddenType)
-  const ceilingsHidden = hiddenTypes.includes('ceiling')
-  const mode = useEditorStore((s) => s.viewMode)
-  const sectionDir = useEditorStore((s) => s.sectionDir)
-  const plan = mode === 'planta'
-  const sectionOn = useSectionBox((s) => s.enabled)
-  const appearance = useEditorStore((s) => s.appearance)
-  const setAppearance = useEditorStore((s) => s.setAppearance)
-  const on = 'bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
-
-  const btn =
-    'rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-text-muted)] transition hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
-
+/** Short message about what just happened. */
+function Notice() {
+  const notice = useEditorStore((s) => s.notice)
+  if (!notice) return null
   return (
-    <div className="absolute right-4 top-4 z-20 flex items-center gap-0.5 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white/95 p-1 shadow-[var(--shadow-md)] backdrop-blur">
-      <button type="button" className={`${btn} ${mode === '3d' ? on : ''}`} onClick={() => requestCamera('iso')} title="Vista 3D">
-        3D
-      </button>
-      <button
-        type="button"
-        className={`${btn} ${plan ? on : ''}`}
-        onClick={() => requestCamera('top')}
-        title="Planta baixa: vista de cima, sem perspectiva"
-      >
-        Planta
-      </button>
-      <button type="button" className={btn} onClick={() => requestCamera('fit')} title="Enquadrar tudo (F)">
-        Enquadrar
-      </button>
-      {mode === 'corte' && (
-        <span className={`${btn} ${on}`} title="Corte aberto pelo navegador de projeto">
-          Corte {sectionDir}
-        </span>
-      )}
-      {plan && <ViewRangeButton className={btn} />}
-      {mode === '3d' && (
-        <>
-          <button
-            type="button"
-            className={`${btn} ${sectionOn ? on : ''}`}
-            onClick={toggleSectionBox}
-            title="Caixa de corte (como no Revit): arraste as setas azuis para cortar o modelo · BX: em volta da seleção"
-          >
-            Caixa de corte
-          </button>
-          {sectionOn && (
-            <button type="button" className={btn} onClick={resetSectionBox} title="Voltar a caixa para envolver tudo">
-              ↺
-            </button>
-          )}
-        </>
-      )}
-      <div className="mx-0.5 h-4 w-px bg-[var(--color-border)]" />
-      <button
-        type="button"
-        className={btn}
-        onClick={() => setAppearance(appearance === 'material' ? 'cor' : 'material')}
-        title="Alternar entre a aparência real dos materiais e as cores de cada elemento"
-      >
-        {appearance === 'material' ? 'Materiais' : 'Cores'}
-      </button>
-      <button
-        type="button"
-        className={`${btn} ${ceilingsHidden ? 'text-[var(--color-accent)]' : ''}`}
-        onClick={() => toggleHiddenType('ceiling')}
-        title="Mostrar/ocultar forros para enxergar o interior"
-      >
-        {ceilingsHidden ? 'Forros ocultos' : 'Ocultar forros'}
-      </button>
-      <LabelsSwitch className={btn} />
+    <div className="pointer-events-none absolute inset-x-4 bottom-3 z-20 flex justify-center">
+      <div key={notice.id} className="rounded-[var(--radius-md)] bg-[var(--color-text)] px-4 py-2 text-center text-sm text-white shadow-[var(--shadow-md)]">
+        {notice.text}
+      </div>
     </div>
   )
 }
 
-/** Liga/desliga os balões de informação do canteiro. */
-function LabelsSwitch({ className }: { className: string }) {
-  const on = useSiteLabels((s) => s.on)
-  const toggle = useSiteLabels((s) => s.toggle)
+const CONTROLS: [string, string][] = [
+  ['Clique', 'seleciona (Ctrl soma)'],
+  ['Arrastar no vazio', 'janela de seleção'],
+  ['Botão direito', 'gira a vista no 3D, arrasta na planta'],
+  ['Botão do meio', 'arrasta a vista'],
+  ['Meio parado', 'roda de atalhos'],
+  ['Rolagem', 'zoom'],
+  ['Espaço', 'gira 90°'],
+  ['Tab', 'digita a medida ao desenhar'],
+  ['Esc', 'para o que estiver fazendo'],
+]
+
+function HelpButton() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismiss(ref, open, () => setOpen(false))
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      className={`${className} flex items-center gap-1.5`}
-      onClick={toggle}
-      title="Mostrar/ocultar os balões com as informações dos objetos do canteiro (passe o mouse num balão para trazê-lo à frente)"
-    >
-      <span className={`relative inline-block h-3.5 w-6 rounded-full transition-colors ${on ? 'bg-[var(--color-accent)]' : 'bg-slate-300'}`}>
-        <span className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white shadow transition-all ${on ? 'left-3' : 'left-0.5'}`} />
-      </span>
-      Balões
-    </button>
+    <div ref={ref} className="relative">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Mouse e teclado" className={`${barButton} ${open ? barButtonOn : ''}`}>
+        Controles
+      </button>
+      {open && (
+        <dl className="absolute bottom-full right-0 z-40 mb-2 grid w-80 grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white p-3 text-xs shadow-[var(--shadow-md)]">
+          {CONTROLS.map(([key, what]) => (
+            <Fragment key={key}>
+              <dt className="font-semibold">{key}</dt>
+              <dd className="m-0 text-[var(--color-text-muted)]">{what}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+    </div>
   )
 }
 
-function ViewportHints() {
+/** Line under the drawing: what to do now, where the cursor is, whether it is saved. */
+function StatusBar() {
   const activeToolId = useEditorStore((s) => s.activeToolId)
   const draftVertices = useEditorStore((s) => s.draftVertices)
   const measureDistance = useEditorStore((s) => s.measureDistance)
   const saveStatus = useEditorStore((s) => s.saveStatus)
   const snapCursor = useEditorStore((s) => s.snapCursor)
   const snapKind = useEditorStore((s) => s.snapKind)
-  const notice = useEditorStore((s) => s.notice)
   const footingPreset = useEditorStore((s) => s.footingPreset)
   const alignRef = useAlignStore((s) => s.reference)
   const copyPhaseHint = useCopyTool((s) => s.phase)
@@ -1125,8 +1073,8 @@ function ViewportHints() {
         : 'Clique onde fica a cópia (encaixa nos cantos, meios e centros) · cada clique faz mais uma · Esc termina'
       : `${copyMode === 'move' ? 'Mover' : 'Copiar'}: clique no ponto de partida (ex.: um ponto da viga, centro ou canto do pilar) · Esc cancela`
   const underlayFirst = useUnderlayTool((s) => s.first) != null
-  const plan = useEditorStore((s) => s.viewMode === 'planta')
   const corte = useEditorStore((s) => s.viewMode === 'corte')
+  const completo = useEditorStore((s) => s.activePackage === 'completo')
   const alignHint = alignRef
     ? 'Agora clique na face (paralela) do elemento que deve encostar na referência · Esc cancela'
     : 'Alinhar: clique na face de referência (ex.: borda do pilar) · atalho AA'
@@ -1265,12 +1213,12 @@ function ViewportHints() {
               : 'Clique para continuar · Tab digita o comprimento · altura (e prumada) no painel · Esc termina'
             : 'Clique onde fica o ponto (quantos quiser) · a altura do piso fica no painel · Esc termina'
         return corte
-          ? 'Corte · cada linha tracejada é um pavimento, com sua cota · Botão direito ou meio: arrastar · Segure o meio parado: atalhos · Scroll: zoom · 3D ou Planta para voltar a desenhar'
-          : plan
-          ? 'Planta baixa · Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito ou meio: arrastar · Segure o meio parado: atalhos · Scroll: zoom · 3D volta à perspectiva'
-          : 'Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito: orbitar · Meio: arrastar · Segure o meio parado: atalhos · Scroll: zoom'
+          ? 'Corte: só para conferir. Volte para 3D ou Planta para desenhar.'
+          : completo
+            ? 'Clique num objeto para selecionar. Para desenhar, abra a aba da disciplina.'
+            : 'Clique num objeto para selecionar, ou escolha à esquerda o que desenhar.'
     }
-  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, corte, underlayFirst, copyHint])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, corte, completo, underlayFirst, copyHint])
 
   const saveLabel =
     saveStatus === 'saving'
@@ -1281,38 +1229,25 @@ function ViewportHints() {
           ? 'Erro ao salvar'
           : ''
 
+  const busy = activeToolId !== 'select'
+  // How to leave is the same for every tool: said once, apart from the instruction.
+  const text = tip.replace(/ · Esc (cancela|termina)$/, '')
+
+  // Fixed height: the drawing must not change size while the text changes.
   return (
-    <>
-      <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-2">
-        {notice && (
-          <div
-            key={notice.id}
-            className="rounded-full bg-[var(--color-text)] px-4 py-2 text-sm text-white shadow-[var(--shadow-md)]"
-          >
-            {notice.text}
-          </div>
-        )}
-        <div className="rounded-full bg-white/90 px-4 py-2 text-center text-sm text-[var(--color-text-muted)] shadow-[var(--shadow-sm)] backdrop-blur-sm">
-          {tip}
-        </div>
-      </div>
-      <div className="pointer-events-none absolute bottom-5 right-4 z-10 flex flex-col items-end gap-1 text-[11px] tabular-nums text-[var(--color-text-muted)]">
-        {saveLabel && (
-          <span
-            className={`rounded-full bg-white/90 px-2.5 py-1 font-medium shadow-[var(--shadow-sm)] ${
-              saveStatus === 'error' ? 'text-[var(--color-danger)]' : ''
-            }`}
-          >
-            {saveLabel}
-          </span>
-        )}
-        {snapCursor && (
-          <span className="rounded-full bg-white/90 px-2.5 py-1 shadow-[var(--shadow-sm)]">
-            X {formatNumber(snapCursor[0])} · Y {formatNumber(-snapCursor[1] || 0)} m ·{' '}
-            {SNAP_LABEL[snapKind]}
-          </span>
-        )}
-      </div>
-    </>
+    <div className="relative z-30 flex h-10 shrink-0 items-center gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs text-[var(--color-text-muted)]">
+      <p role="status" title={text} className={`line-clamp-2 min-w-0 flex-1 leading-4 ${busy ? 'font-medium text-[var(--color-text)]' : ''}`}>
+        {text}
+      </p>
+      {busy && <span className="shrink-0 rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[11px]">Esc para</span>}
+      {snapCursor && (
+        <span className="shrink-0 text-right text-[11px] leading-4 tabular-nums">
+          X {formatNumber(snapCursor[0])} · Y {formatNumber(-snapCursor[1] || 0)} m
+          {snapKind !== 'grid' && <span className="block text-[10px] leading-3 text-[var(--color-accent)]">{SNAP_LABEL[snapKind]}</span>}
+        </span>
+      )}
+      {saveLabel && <span className={`shrink-0 text-[11px] ${saveStatus === 'error' ? 'font-semibold text-[var(--color-danger)]' : ''}`}>{saveLabel}</span>}
+      <HelpButton />
+    </div>
   )
 }

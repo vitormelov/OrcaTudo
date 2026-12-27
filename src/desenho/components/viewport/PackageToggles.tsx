@@ -16,8 +16,8 @@ export function PackageToggles() {
   const toggle = useEditorStore((s) => s.togglePackageHidden)
   if (active !== 'completo') return null
   return (
-    <div className="absolute right-[132px] top-16 z-20 flex max-w-[calc(100%-384px)] flex-wrap items-center justify-end gap-1 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white/95 p-1 shadow-[var(--shadow-md)] backdrop-blur">
-      <span className="px-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">Pacotes</span>
+    <div className="flex flex-wrap items-center gap-1 border-t border-[var(--color-border)] px-2 py-1">
+      <span className="px-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">Mostrar</span>
       {PACKAGES.map((p) => {
         const on = !hidden.includes(p.id)
         return (

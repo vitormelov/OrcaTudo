@@ -138,7 +138,7 @@ export function UnderlayImportButton() {
           type="button"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="w-full py-1 pl-7 pr-2 text-left text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--color-bg)] disabled:opacity-50"
+          className="w-full rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--color-bg)] disabled:opacity-50"
         >
           {busy && !pending ? 'Abrindo…' : '+ Importar PDF ou imagem'}
         </button>
