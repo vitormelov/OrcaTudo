@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { activateTool } from '@/components/layout/activateTool'
-import { TOOLS_BY_PACKAGE } from '@/components/layout/tools'
+import { hasEditTool } from '@/components/layout/tools'
 import { useEditorStore } from '@/store/editorStore'
 import { INNER, OUTER, sliceAt, slicePath, wheelCenter, WHEEL_TOOLS } from './wheelGeometry'
 
@@ -13,10 +13,10 @@ const SLOP = 5
 /** The pointer has to move this much after opening before a slice lights up, px */
 const WAKE = 8
 
-/** Tools of the wheel that the open package has in its toolbar. */
+/** Tools of the wheel that work in the open package. */
 function availableTools(): Set<string> {
   const pkg = useEditorStore.getState().activePackage
-  return new Set(pkg === 'orcamento' ? [] : TOOLS_BY_PACKAGE[pkg].map((t) => t.id))
+  return new Set(pkg === 'orcamento' ? [] : WHEEL_TOOLS.filter((t) => hasEditTool(pkg, t.id)).map((t) => t.id))
 }
 
 /**

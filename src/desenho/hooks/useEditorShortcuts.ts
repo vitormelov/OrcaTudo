@@ -134,6 +134,12 @@ export function useEditorShortcuts() {
         startMove()
         return
       }
+      // ME: Medir
+      if (e.key.toLowerCase() === 'e' && performance.now() - lastM < 600) {
+        lastM = 0
+        store.setActiveTool('measure')
+        return
+      }
       // AA (like Revit's AL): Alinhar
       if (e.key.toLowerCase() === 'a') {
         const now = performance.now()

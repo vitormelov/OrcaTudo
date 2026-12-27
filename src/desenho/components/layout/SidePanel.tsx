@@ -758,7 +758,7 @@ function QuickStart() {
       <p className="mb-1 font-semibold text-[var(--color-text)]">Comece rápido</p>
       {pkg === 'terreno' ? (
         <p>
-          <b>Terreno (2)</b>: dois cliques nos cantos do lote (limpeza, placa e ligações
+          <b>Terreno (1)</b>: dois cliques nos cantos do lote (limpeza, placa e ligações
           provisórias entram sozinhos; no painel, limpeza mecânica e raspagem). <b>Árvores</b>: um
           clique em cada uma, para retirar ou manter. <b>Tapume</b>: desenhe trecho a trecho, como o
           arruamento, ou um clique dentro do terreno para cercá-lo todo. Depois, um clique coloca o <b>Refeitório</b>, os{' '}
@@ -768,7 +768,7 @@ function QuickStart() {
         </p>
       ) : pkg === 'terraplenagem' ? (
         <p>
-          <b>Escavação (2)</b>: desenhe a área a escavar (Tab digita as medidas) e escolha no painel a
+          <b>Escavação (1)</b>: desenhe a área a escavar (Tab digita as medidas) e escolha no painel a
           profundidade, o talude, o bota-fora e a compactação do fundo.
         </p>
       ) : pkg === 'completo' ? (
@@ -789,13 +789,13 @@ function QuickStart() {
       ) : pkg === 'estrutural' ? (
         <p>
           <b>Pilar (3)</b> encaixa nos cantos das paredes; <b>Viga (4)</b> liga os pilares em
-          sequência; <b>Laje (5)</b> se desenha pelos cantos; <b>Sapata (2)</b> vai sob os
+          sequência; <b>Laje (5)</b> se desenha pelos cantos; <b>Sapata (1)</b> vai sob os
           pilares. A arquitetura aparece translúcida como referência.
         </p>
       ) : (
         <p>
-          Comece pela <b>Parede (2)</b>: clique canto a canto e feche no ponto inicial. Depois
-          desenhe o <b>Piso (3)</b> e insira portas e janelas clicando nas paredes. O orçamento
+          Comece pela <b>Parede (1)</b>: clique canto a canto e feche no ponto inicial. Depois
+          desenhe o <b>Piso (2)</b> e insira portas e janelas clicando nas paredes. O orçamento
           atualiza sozinho.
         </p>
       )}

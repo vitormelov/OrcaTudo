@@ -1,4 +1,5 @@
 import type { ModelWorkspaceId } from '@/types'
+import { WHEEL_TOOLS } from '@/components/viewport/wheelGeometry'
 import { MEP_SYSTEMS, MEP_SYSTEM_IDS, mepPointToolId, mepRunToolId, type MepPointKind, type MepRunKind, type MepSystemId } from '@/data/mepCatalog'
 
 /** Short toolbar names of the installation systems */
@@ -37,11 +38,30 @@ export function rememberGroupTool(group: ToolEntry, toolId: string) {
   lastInGroup.set(group.id, toolId)
 }
 
-/** Toolbar per package; the number key shortcut is the 1-based position. */
+/**
+ * Editing tools: a block of its own at the top of the toolbar, the same in every package
+ * (and the tool wheel). They have letter shortcuts; the number keys belong to the drawing tools.
+ */
+export const EDIT_TOOLS = WHEEL_TOOLS
+
+export const EDIT_SHORTCUTS: Record<(typeof EDIT_TOOLS)[number]['id'], string> = {
+  select: 'Esc',
+  measure: 'M E',
+  delete: 'Delete',
+  align: 'A A',
+  copy: 'C O',
+  move: 'M V',
+}
+
+/** Alinhar works on faces: earthworks and installations have none. */
+const NO_ALIGN = new Set<ModelWorkspaceId>(['terraplenagem', 'instalacoes'])
+
+export const hasEditTool = (pkg: ModelWorkspaceId, id: string) => id !== 'align' || !NO_ALIGN.has(pkg)
+
+/** Drawing tools per package; the number key shortcut is the 1-based position. */
 export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
   // One group per system: its runs (drawn segment by segment) and then its points.
   instalacoes: [
-    { id: 'select', label: 'Selecionar', icon: 'select' },
     ...MEP_SYSTEM_IDS.map((s) => ({
       id: `group.mep.${s}`,
       label: MEP_SHORT[s],
@@ -51,22 +71,10 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
         ...(MEP_SYSTEMS[s].points as MepPointKind[]).map((p) => ({ id: mepPointToolId(s, p.id), label: p.label, icon: `mep-${s}` })),
       ],
     })),
-    { id: 'measure', label: 'Medir', icon: 'measure' },
-    { id: 'delete', label: 'Apagar', icon: 'delete' },
-    { id: 'copy', label: 'Copiar', icon: 'copy' },
-    { id: 'move', label: 'Mover', icon: 'move' },
   ],
   // Everything together: editing tools only (drawing stays in each discipline).
-  completo: [
-    { id: 'select', label: 'Selecionar', icon: 'select' },
-    { id: 'measure', label: 'Medir', icon: 'measure' },
-    { id: 'delete', label: 'Apagar', icon: 'delete' },
-    { id: 'align', label: 'Alinhar', icon: 'align' },
-    { id: 'copy', label: 'Copiar', icon: 'copy' },
-    { id: 'move', label: 'Mover', icon: 'move' },
-  ],
+  completo: [],
   terreno: [
-    { id: 'select', label: 'Selecionar', icon: 'select' },
     {
       id: 'group.terreno',
       label: 'Terreno',
@@ -135,45 +143,23 @@ export const TOOLS_BY_PACKAGE: Record<ModelWorkspaceId, ToolEntry[]> = {
       ],
     },
     { id: 'locacao.rect', label: 'Locação', icon: 'locacao' },
-    { id: 'measure', label: 'Medir', icon: 'measure' },
-    { id: 'delete', label: 'Apagar', icon: 'delete' },
-    { id: 'align', label: 'Alinhar', icon: 'align' },
-    { id: 'copy', label: 'Copiar', icon: 'copy' },
-    { id: 'move', label: 'Mover', icon: 'move' },
   ],
   terraplenagem: [
-    { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'excavation.rect', label: 'Escavação', icon: 'excavation' },
     { id: 'excavation.draw', label: 'Irregular', icon: 'excavation-poly' },
-    { id: 'measure', label: 'Medir', icon: 'measure' },
-    { id: 'delete', label: 'Apagar', icon: 'delete' },
-    { id: 'copy', label: 'Copiar', icon: 'copy' },
-    { id: 'move', label: 'Mover', icon: 'move' },
   ],
   arquitetura: [
-    { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'wall.draw', label: 'Parede', icon: 'wall' },
     { id: 'floor.draw', label: 'Piso', icon: 'floor' },
     { id: 'ceiling.create', label: 'Forro', icon: 'ceiling' },
     { id: 'door.place', label: 'Porta', icon: 'door' },
     { id: 'window.place', label: 'Janela', icon: 'window' },
-    { id: 'measure', label: 'Medir', icon: 'measure' },
-    { id: 'delete', label: 'Apagar', icon: 'delete' },
-    { id: 'align', label: 'Alinhar', icon: 'align' },
-    { id: 'copy', label: 'Copiar', icon: 'copy' },
-    { id: 'move', label: 'Mover', icon: 'move' },
   ],
   estrutural: [
-    { id: 'select', label: 'Selecionar', icon: 'select' },
     { id: 'footing.place', label: 'Sapata', icon: 'footing' },
     { id: 'pile.place', label: 'Estaca', icon: 'pile' },
     { id: 'column.place', label: 'Pilar', icon: 'column' },
     { id: 'beam.draw', label: 'Viga', icon: 'beam' },
     { id: 'slab.draw', label: 'Laje', icon: 'slab' },
-    { id: 'measure', label: 'Medir', icon: 'measure' },
-    { id: 'delete', label: 'Apagar', icon: 'delete' },
-    { id: 'align', label: 'Alinhar', icon: 'align' },
-    { id: 'copy', label: 'Copiar', icon: 'copy' },
-    { id: 'move', label: 'Mover', icon: 'move' },
   ],
 }

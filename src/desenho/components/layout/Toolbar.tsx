@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useEditorStore, type FootingPreset } from '@/store/editorStore'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { tryCreateCeilingFromSelection } from '@/modules'
-import { rememberGroupTool, TOOLS_BY_PACKAGE, type ToolEntry } from '@/components/layout/tools'
+import { EDIT_SHORTCUTS, EDIT_TOOLS, hasEditTool, rememberGroupTool, TOOLS_BY_PACKAGE, type ToolEntry } from '@/components/layout/tools'
 import { activateTool } from '@/components/layout/activateTool'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 
@@ -26,7 +26,34 @@ export function Toolbar() {
   const presetLabel = FOOTING_PRESETS.find((p) => p.type === footingPreset.type)?.label ?? ''
 
   return (
-    <aside className="flex h-full w-[76px] shrink-0 flex-col gap-1 overflow-y-auto border-r border-[var(--color-border)] bg-[var(--color-surface)] px-1.5 py-2">
+    <aside className="flex h-full w-[76px] shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)]">
+      {/* Editing tools: apart from the drawing ones and always in view. */}
+      <div role="group" aria-label="Editar" className="grid shrink-0 grid-cols-2 gap-1 border-b border-[var(--color-border)] px-1.5 py-2">
+        {EDIT_TOOLS.map((tool) => {
+          const enabled = hasEditTool(activePackage, tool.id)
+          const active = activeToolId === tool.id
+          return (
+            <button
+              key={tool.id}
+              type="button"
+              disabled={!enabled}
+              onClick={() => activateTool(tool.id)}
+              aria-label={tool.label}
+              aria-pressed={active}
+              title={enabled ? `${tool.label} (${EDIT_SHORTCUTS[tool.id]})` : `${tool.label}: não se usa neste pacote`}
+              className={`flex h-8 items-center justify-center rounded-[var(--radius-sm)] transition-all duration-[var(--transition)] disabled:opacity-30 ${
+                active
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent)] shadow-[var(--shadow-sm)]'
+                  : 'text-[var(--color-text-muted)] enabled:hover:bg-[var(--color-bg)] enabled:hover:text-[var(--color-text)]'
+              }`}
+            >
+              <ToolIcon name={tool.icon} />
+            </button>
+          )
+        })}
+      </div>
+
+      <div role="group" aria-label="Desenhar" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1.5 py-2">
       {tools.map((tool, i) => {
         if (tool.children) {
           const current = tool.children.find((c) => c.id === activeToolId)
@@ -102,6 +129,7 @@ export function Toolbar() {
           Criar forro
         </button>
       )}
+      </div>
 
       {(() => {
         const group = tools.find((t) => t.id === flyout?.toolId && t.children)
