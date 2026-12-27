@@ -1,0 +1,116 @@
+# Aba Desenho: contexto para continuar o trabalho
+
+Documento de passagem, atualizado em 27/12/2026. Serve para retomar o trabalho em
+outro computador ou numa conversa nova: "leia docs/desenho/CONTEXTO.md e continue".
+
+## Como trabalhar neste projeto
+
+- **Responder sempre em português do Brasil.** Nada em inglês no que o usuário lê.
+- **Só o OrçaTudo** (nome comercial: Orça Obra). O QuantificaBIM foi o editor
+  original; já está copiado em `src/desenho` e não recebe mais trabalho.
+- **Ramos:** o trabalho é feito no `desenho` e publicado no `master`, de onde a
+  Vercel atualiza o site. Enviar para o `master` publica: só com o OK do usuário.
+- **Cuidado: rodar no computador usa o Firebase de produção.** Tudo o que for
+  gravado em `localhost` é dado real. Testes que gravam só no orçamento
+  "Teste Desenho", e mudança no catálogo da empresa só com o OK do usuário.
+- Senhas são digitadas só pelo usuário.
+
+## Rodar em outro computador
+
+Precisa do Node 24.
+
+```
+git clone https://github.com/vitormelov/OrcaTudo.git
+cd OrcaTudo
+git checkout desenho
+npm install
+npm run dev
+```
+
+O `.env` é opcional: `src/firebase/config.js` já tem os valores padrão.
+
+| Comando | Para quê |
+|---|---|
+| `npm run build` | checa os tipos e gera o site |
+| `npm run test:desenho` | testes da ligação desenho → EAP e do catálogo |
+| `npm run mapa:desenho` | confere o de-para e refaz `mapa-composicoes.md` |
+
+## Decisões do usuário
+
+1. **Um site só.** O desenho é uma aba dentro de cada orçamento.
+2. **O orçamento não precisa de desenho**, mas o desenho sempre gera orçamento. A
+   EAP pode ser editada à vontade depois.
+3. **Manual vence.** Linha editada à mão deixa de acompanhar o desenho; linha
+   apagada à mão continua apagada; linha incluída à mão nunca é tocada.
+4. **Com botão.** O desenho só vai para a EAP em "Aplicar na EAP", com um resumo
+   para confirmar.
+5. **Pendências bem sinalizadas.** O que está no desenho e não está igual na EAP
+   aparece em destaque, no resumo e na própria EAP.
+6. **O custo do desenho vem das composições da empresa** (SEINFRA ou próprias), com
+   o preço atual dos insumos. Mexeu no insumo, o desenho acompanha.
+7. **A composição de cada serviço pode ser trocada ou editada.** A troca vale para
+   todos os orçamentos da empresa (escolha feita na implementação).
+8. **O Firebase continua.**
+9. **Barra de espaço gira o item mais 90° por toque**; quatro toques voltam ao início.
+
+## O que está pronto
+
+- Editor 3D na aba Desenho, com a guarita e o giro de 90°.
+- "Aplicar na EAP", com resumo, pendências e selos "Desenho" / "Desenho · editada".
+- De-para de 193 serviços do desenho para a SEINFRA.
+- Preço do desenho pelo catálogo da empresa.
+- "Trocar" e "Editar" a composição, na aba Custo do elemento.
+- Importação de composições SEINFRA, com os insumos, pelo resumo do Aplicar.
+
+Testado no navegador: desenhar, aplicar, editar à mão, aplicar de novo e importar
+da SEINFRA. **Ainda não testado gravando:** "Usar esta composição" e "Voltar ao
+padrão", na janela Trocar.
+
+## Como funciona
+
+A composição de um serviço do desenho é escolhida nesta ordem:
+
+1. a que a empresa escolheu em "Trocar" (campo `desenhoServicos` da composição);
+2. a que tem o mesmo código do serviço do desenho;
+3. a SEINFRA do de-para, se já estiver no catálogo da empresa;
+4. nenhuma: preço estimado do editor e pendência na EAP.
+
+O editor recarrega o catálogo ao abrir e quando a aba volta a ficar visível. A EAP
+não muda sozinha: linhas que já existem ficam com o custo gravado até alguém usar
+"Atualizar valores" na EAP.
+
+Campos gravados no orçamento: `desenhoVinculos`, `desenhoPendencias`,
+`desenhoAssinatura` e `desenhoAplicadoEm`. As regras do Firestore não precisaram mudar.
+
+## Onde fica cada coisa
+
+| Arquivo | O que faz |
+|---|---|
+| `src/components/Desenho.js` | abre o editor; lê e grava no Firestore |
+| `src/components/eap/desenhoNaEap.js` | selos e aviso de pendências na EAP |
+| `src/utils/seinfraImport.js` | importação da SEINFRA (também usada em Composições) |
+| `src/desenho/DesenhoPage.tsx` | entrada do editor |
+| `src/desenho/sync/eapSync.ts` | regra do "manual vence" |
+| `src/desenho/sync/desenhoParaEap.ts` | quantidades do desenho → linhas da EAP |
+| `src/desenho/sync/catalogoEmpresa.ts` | escolha e custo da composição |
+| `src/desenho/sync/mapaComposicoes.ts` | de-para desenho → SEINFRA |
+| `src/desenho/sync/eapBridge.ts` | contrato entre o editor e o Orça Obra |
+| `src/desenho/components/layout/AplicarNaEap.tsx` | botão e resumo |
+| `src/desenho/components/budget/TrocarComposicao.tsx` | janela Trocar |
+| `src/desenho/services/costCatalog.ts` | preços usados pelo editor |
+
+No editor, `@` aponta para `src/desenho`. Ele cobre a tela com `z-[1050]`, então as
+janelas dele precisam de `z-[1100]`.
+
+## O que falta
+
+1. **Salvar o desenho no Firebase (prioridade).** Hoje ele fica só no navegador
+   (`localStorage`, chave `orcaobra.desenho.<id do orçamento>`): não abre em outro
+   computador e some se os dados do navegador forem apagados. Precisa de regras
+   novas, que o usuário publica.
+2. **Usuário revisar `mapa-composicoes.md`**, principalmente as 80 aproximadas.
+   Outras 66 não têm SEINFRA e precisam de composição própria.
+3. **Orçamento Galpão:** tem um aviso de pendência gravado sem querer num teste, em
+   15/12/2026. Falta o usuário dizer se quer limpar.
+4. **Conferir janelas antigas do editor** (ex.: calibrar PDF), que usam `z-50` e
+   podem abrir atrás dele.
