@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { ElementRecord } from '@/types'
 import { ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { triplanar } from '@/modules/appearance'
+import type { TrimKind } from '@/geometry/wallBands'
 
 /*
  * Revestimentos (finish layers) shared by columns and walls, chosen face by face:
@@ -15,6 +16,7 @@ export const COLUMN_FINISHES = [
   { id: 'gesso', label: 'Reboco de gesso', thickness: 0.01, color: '#f3f1ec' },
   { id: 'pintura', label: 'Massa + pintura', thickness: 0.003, color: null },
   { id: 'textura', label: 'Textura', thickness: 0.003, color: null },
+  { id: 'ceramica', label: 'Cerâmica', thickness: 0.012, color: null },
   { id: 'porcelanato', label: 'Porcelanato', thickness: 0.015, color: null },
 ] as const
 export type ColumnFinish = (typeof COLUMN_FINISHES)[number]['id']
@@ -34,7 +36,7 @@ export function normalizeFinishes(raw: unknown): ColumnFinish[] {
 }
 
 /** Layers that take the "cor do acabamento" */
-export const COLORED_FINISHES: ColumnFinish[] = ['pintura', 'textura', 'porcelanato']
+export const COLORED_FINISHES: ColumnFinish[] = ['pintura', 'textura', 'ceramica', 'porcelanato']
 
 /** Quick combinations offered in the panel */
 export const FINISH_PRESETS: { label: string; layers: ColumnFinish[] }[] = [
@@ -43,6 +45,7 @@ export const FINISH_PRESETS: { label: string; layers: ColumnFinish[] }[] = [
   { label: 'Gesso + pintura', layers: ['gesso', 'pintura'] },
   { label: 'Pintura no concreto', layers: ['pintura'] },
   { label: 'Textura no concreto', layers: ['textura'] },
+  { label: 'Cerâmica', layers: ['reboco', 'ceramica'] },
   { label: 'Porcelanato', layers: ['reboco', 'porcelanato'] },
 ]
 
@@ -57,7 +60,8 @@ function seeded(seed: number) {
   let x = seed
   return () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646
 }
-export function baseTexture(kind: 'textura' | 'porcelanato') {
+type FinishTexture = 'textura' | 'ceramica' | 'porcelanato' | 'pastilha'
+export function baseTexture(kind: FinishTexture) {
   const hit = textureCache.get(kind)
   if (hit) return hit
   const size = 256
@@ -67,7 +71,28 @@ export function baseTexture(kind: 'textura' | 'porcelanato') {
   const rnd = seeded(kind.length * 977)
   g.fillStyle = '#ffffff'
   g.fillRect(0, 0, size, size)
-  if (kind === 'porcelanato') {
+  if (kind === 'ceramica') {
+    // one plain glazed tile: a soft sheen + grout on the edges
+    const sheen = g.createLinearGradient(0, 0, size, size)
+    sheen.addColorStop(0, 'rgba(0,0,0,0)')
+    sheen.addColorStop(1, 'rgba(0,0,0,0.07)')
+    g.fillStyle = sheen
+    g.fillRect(0, 0, size, size)
+    g.fillStyle = '#a5a19a'
+    g.fillRect(0, 0, size, 5)
+    g.fillRect(0, 0, 5, size)
+  } else if (kind === 'pastilha') {
+    // 4 × 4 small tiles, each in its own tone
+    const n = 4
+    const s = size / n
+    g.fillStyle = '#d9d5cd'
+    g.fillRect(0, 0, size, size)
+    for (let i = 0; i < n * n; i++) {
+      const v = Math.floor(165 + rnd() * 90)
+      g.fillStyle = `rgb(${v},${v},${v})`
+      g.fillRect((i % n) * s + 4, Math.floor(i / n) * s + 4, s - 8, s - 8)
+    }
+  } else if (kind === 'porcelanato') {
     // one 60x60 tile: faint veins + grout on the edges
     g.strokeStyle = 'rgba(0,0,0,0.06)'
     for (let i = 0; i < 6; i++) {
@@ -119,6 +144,7 @@ export const FINISH_SERVICES: Record<
     },
   ],
   textura: () => [{ code: '09.004.001', what: 'textura' }],
+  ceramica: () => [{ code: '04.030.002', what: 'cerâmica' }],
   porcelanato: () => [{ code: '04.030.001', what: 'porcelanato' }],
 }
 
@@ -165,7 +191,9 @@ export function finishServiceTotals(faces: FaceFinish[], smoothBase = false) {
 }
 
 /** Real-size tile of the finish textures (m). */
-const FINISH_TILE: Record<'textura' | 'porcelanato', [number, number]> = {
+const FINISH_TILE: Record<FinishTexture, [number, number]> = {
+  ceramica: [0.45, 0.45],
+  pastilha: [0.1, 0.1],
   porcelanato: [TILE, TILE],
   textura: [0.35, 0.35],
 }
@@ -189,8 +217,8 @@ export function FinishSlab({
   ghost?: boolean
   selected?: boolean
 }) {
-  const kind = layer.id === 'textura' || layer.id === 'porcelanato' ? layer.id : null
-  const roughness = layer.id === 'porcelanato' ? 0.25 : layer.id === 'pintura' ? 0.6 : 0.95
+  const kind = layer.id === 'textura' || layer.id === 'ceramica' || layer.id === 'porcelanato' ? layer.id : null
+  const roughness = layer.id === 'porcelanato' || layer.id === 'ceramica' ? 0.25 : layer.id === 'pintura' ? 0.6 : 0.95
   return (
     <mesh position={position}>
       <boxGeometry args={size} />
@@ -208,6 +236,40 @@ export function FinishSlab({
         <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={roughness} {...ghostMaterial(ghost)} />
       )}
       {selected && <SelectionEdges />}
+    </mesh>
+  )
+}
+
+/** The piece between two bands of finish (perfil, pastilha, filete), as a flat slab. */
+export function TrimSlab({
+  kind,
+  color,
+  position,
+  size,
+  ghost,
+}: {
+  kind: TrimKind
+  color: string
+  position: [number, number, number]
+  size: [number, number, number]
+  ghost?: boolean
+}) {
+  return (
+    <mesh position={position}>
+      <boxGeometry args={size} />
+      {kind === 'pastilha' ? (
+        <meshStandardMaterial
+          key={`${materialKey(ghost)}-pastilha`}
+          color={color}
+          map={baseTexture('pastilha')}
+          roughness={0.25}
+          onBeforeCompile={triplanar(FINISH_TILE.pastilha)}
+          customProgramCacheKey={() => 'triplanar'}
+          {...ghostMaterial(ghost)}
+        />
+      ) : (
+        <meshStandardMaterial key={materialKey(ghost)} color={color} roughness={0.3} metalness={kind === 'aluminio' ? 0.35 : 0} {...ghostMaterial(ghost)} />
+      )}
     </mesh>
   )
 }

@@ -9,6 +9,7 @@ import { useDimInputKeys } from '@/modules/dimInput'
 import { formatCurrency } from '@/utils/format'
 import { BudgetView } from '@/components/budget/BudgetView'
 import { AplicarNaEap } from '@/components/layout/AplicarNaEap'
+import { WallBuilder } from '@/components/wall/WallBuilder'
 import type { WorkspaceId } from '@/types'
 
 const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
@@ -154,6 +155,7 @@ export function AppShell() {
         </main>
         {panelOpen && <SidePanel />}
       </div>
+      <WallBuilder />
       {inBudget && (
         <main className="min-h-0 flex-1">
           <BudgetView />

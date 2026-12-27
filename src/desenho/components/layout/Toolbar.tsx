@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useEditorStore, type FootingPreset } from '@/store/editorStore'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { tryCreateCeilingFromSelection } from '@/modules'
 import { EDIT_SHORTCUTS, EDIT_TOOLS, hasEditTool, rememberGroupTool, TOOLS_BY_PACKAGE, type ToolEntry } from '@/components/layout/tools'
 import { activateTool } from '@/components/layout/activateTool'
+import { WallFlyout } from '@/components/wall/WallFlyout'
+import { useWallTypes } from '@/modules/wall/wallTypes'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 
 /** Tools that open a flyout to pick a variant before placing */
-const FLYOUT_TOOLS = new Set(['footing.place'])
+const FLYOUT_TOOLS = new Set(['footing.place', 'wall.draw'])
 
 export function Toolbar() {
   const activeToolId = useEditorStore((s) => s.activeToolId)
@@ -16,14 +18,19 @@ export function Toolbar() {
   const elements = useEditorStore((s) => s.elements)
   const activePackage = useEditorStore((s) => s.activePackage)
   const footingPreset = useEditorStore((s) => s.footingPreset)
+  const wallTypeName = useWallTypes((s) => s.types.find((t) => t.id === s.activeId)?.name)
   const [flyout, setFlyout] = useState<{ toolId: string; top: number; left: number } | null>(null)
+  const closeFlyout = useCallback(() => setFlyout(null), [])
   if (activePackage === 'orcamento') return null
   const tools = TOOLS_BY_PACKAGE[activePackage]
 
   const selectedFloor = activePackage === 'arquitetura' && elements.find(
     (e) => selectedIds.includes(e.id) && e.type === 'floor',
   )
-  const presetLabel = FOOTING_PRESETS.find((p) => p.type === footingPreset.type)?.label ?? ''
+  const presetLabels: Record<string, string> = {
+    'footing.place': FOOTING_PRESETS.find((p) => p.type === footingPreset.type)?.label ?? '',
+    'wall.draw': wallTypeName ?? '',
+  }
 
   return (
     <aside className="flex h-full w-[76px] shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)]">
@@ -95,6 +102,8 @@ export function Toolbar() {
               if (hasFlyout) {
                 const r = e.currentTarget.getBoundingClientRect()
                 setFlyout((f) => (f?.toolId === tool.id ? null : { toolId: tool.id, top: r.top, left: r.right + 6 }))
+                // Parede: ready to draw right away; the menu only changes which one.
+                if (tool.id === 'wall.draw') activateTool(tool.id)
                 return
               }
               activateTool(tool.id)
@@ -114,7 +123,7 @@ export function Toolbar() {
             <ToolIcon name={tool.icon} />
             <span className="text-[11px] font-medium tracking-tight">{tool.label}</span>
             {hasFlyout && active && (
-              <span className="max-w-full truncate text-[9px] leading-tight opacity-80">{presetLabel}</span>
+              <span className="max-w-full truncate text-[9px] leading-tight opacity-80">{presetLabels[tool.id]}</span>
             )}
           </button>
         )
@@ -151,6 +160,8 @@ export function Toolbar() {
           )
         )
       })()}
+
+      {flyout?.toolId === 'wall.draw' && <WallFlyout top={flyout.top} left={flyout.left} onClose={closeFlyout} />}
 
       {flyout?.toolId === 'footing.place' && (
         <FootingFlyout

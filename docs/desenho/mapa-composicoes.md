@@ -13,10 +13,10 @@ Preços: SEINFRA 028, como estão em `public/composicoes/seinfra.json`.
 
 | | Quantidade |
 |---|---:|
-| Boa | 47 |
-| Aproximada | 80 |
+| Boa | 49 |
+| Aproximada | 82 |
 | Própria | 66 |
-| **Total** | **193** |
+| **Total** | **197** |
 
 | Código desenho | Serviço no desenho | Un. | Sugestão | SEINFRA | Composição SEINFRA | Un. | Preço | Observação |
 |---|---|---|---|---|---|---|---:|---|
@@ -83,6 +83,10 @@ Preços: SEINFRA 028, como estão em `public/composicoes/seinfra.json`.
 | 04.020.010 | Reboco em argamassa traço 1:2:8 e = 2cm | m² | Aproximada | C1213 | EMBOÇO C/ ARGAMASSA MISTA DE CIMENTO, CAL HIDRATADA E AREIA S/PENEIRAR TRAÇO 1:2:9 ESP.= 20mm P/ PAREDE | M2 | R$ 39,77 | emboço misto 1:2:9 e = 20 mm (desenho: 1:2:8) |
 | 04.020.020 | Revestimento em gesso liso desempenado sobre alvenaria | m² | Boa | C4510 | REBOCO DE GESSO SOBRE BLOCO DE CONCRETO E/OU TIJOLO CERÂMICO - FORNECIMENTO E EXECUÇÃO | M2 | R$ 21,69 | o desenho usa este código para gesso na alvenaria E no concreto |
 | 04.030.001 | Revestimento em porcelanato 60x60cm em pilar, com argamassa AC-III (dupla colagem) e rejunte | m² | Aproximada | C4446 | PORCELANATO RETIFICADO POLIDO C/ ARG. PRÉ-FABRICADA - P/ PAREDE | M2 | R$ 130,84 | porcelanato polido em parede, argamassa pré-fabricada |
+| 04.030.002 | Revestimento cerâmico esmaltado em parede, com argamassa colante e rejunte | m² | Boa | C4445 | CERÂMICA ESMALTADA RETIFICADA C/ ARG. PRÉ-FABRICADA ACIMA DE 30x30cm (900cm²) - PEI-5/PEI-4 - P/ PAREDE | M2 | R$ 111,48 | cerâmica acima de 30×30 em parede, argamassa pré-fabricada |
+| 04.050.001 | Perfil de alumínio no encontro de revestimentos de parede | m | Aproximada | C1877 | PERFIL DE ALUMÍNIO TIPO ( L- T- U ) | M | R$ 32,61 | perfil de alumínio L, T ou U por metro |
+| 04.050.002 | Faixa de pastilha de porcelana h=10cm em parede | m | Boa | C1856 | PASTILHAS DE PORCELANA EM FAIXAS DE 5 A 14cm, C/ARGAMASSA MISTA DE CIMENTO, CAL HIDRATADA E AREIA | M | R$ 49,41 | faixa de pastilha de 5 a 14 cm |
+| 04.050.003 | Filete de granito l=5cm em parede, assentado | m | Aproximada | C1869 | PEITORIL DE GRANITO L= 15 cm | M | R$ 97,10 | peitoril de granito L = 15 cm (desenho: filete de 5 cm) |
 | 04.040.001 | Verga/contraverga pré-moldada de concreto 10x10cm, assentada | m | Aproximada | C2666 | VERGA RETA DE CONCRETO ARMADO | M3 | R$ 1.894,94 | fator × 0,01 — verga moldada em m³: comprimento × 0,10 × 0,10 |
 | 05.001.001 | Concreto usinado fck 25 MPa, lançamento e adensamento | m³ | Aproximada | C0850 | CONCRETO PRE-MISTURADO FCK 25 MPa | M3 | R$ 402,79 | só o concreto; lançamento e adensamento à parte |
 | 05.002.001 | Forma de madeira para fundações, 2 reaproveitamentos | m² | Aproximada | C2827 | FORMA PLANA CHAPA COMPENSADA RESINADA, ESP.= 10mm UTIL. 3X | M2 | R$ 146,38 | compensado resinado 10 mm, 3 usos |

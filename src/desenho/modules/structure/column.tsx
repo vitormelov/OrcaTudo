@@ -234,7 +234,7 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
             <meshStandardMaterial
               key={materialKey(ghost)}
               color={highlight ?? finishColor(s.layer, m.finishColor)}
-              roughness={s.layer.id === 'porcelanato' ? 0.25 : 0.8}
+              roughness={s.layer.id === 'porcelanato' || s.layer.id === 'ceramica' ? 0.25 : 0.8}
               {...ghostMaterial(ghost)}
             />
             {selected && i === rings.length - 1 && <SelectionEdges />}

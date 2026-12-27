@@ -98,6 +98,10 @@ export const INSUMOS: Insumo[] = [
   { code: 'MA.088', description: 'Massa para tratamento de juntas de drywall', unit: 'kg', type: 'material', price: 5.5 },
   { code: 'MA.089', description: 'Fita de papel microperfurada para juntas', unit: 'm', type: 'material', price: 0.35 },
   { code: 'MA.090', description: 'Bloco de gesso maciço 66,6x50x7cm', unit: 'un', type: 'material', price: 9.5 },
+  // Acabamentos de parede em faixas
+  { code: 'MA.191', description: 'Perfil de alumínio para acabamento de revestimento', unit: 'm', type: 'material', price: 14.0 },
+  { code: 'MA.192', description: 'Pastilha de porcelana em placa telada', unit: 'm²', type: 'material', price: 110.0 },
+  { code: 'MA.193', description: 'Filete de granito l=5cm polido', unit: 'm', type: 'material', price: 28.0 },
   { code: 'MA.091', description: 'Cola de gesso para assentamento de blocos', unit: 'kg', type: 'material', price: 1.6 },
   // Canteiro de obras
   { code: 'EQ.012', description: 'Locação de container 20 pés escritório', unit: 'mês', type: 'equipamento', price: 900.0 },
@@ -290,6 +294,34 @@ export const COMPOSICOES: Composicao[] = [
     origin: ORIGIN,
     unit: 'm²',
     items: [c('MA.023', 1.12), c('MA.020', 8), c('MA.021', 0.3), c('MO.007', 0.9), c('MO.002', 0.4)],
+  },
+  {
+    code: '04.030.002',
+    description: 'Revestimento cerâmico esmaltado em parede, com argamassa colante e rejunte',
+    origin: ORIGIN,
+    unit: 'm²',
+    items: [c('MA.022', 1.1), c('MA.020', 5), c('MA.021', 0.35), c('MO.007', 0.7), c('MO.002', 0.35)],
+  },
+  {
+    code: '04.050.001',
+    description: 'Perfil de alumínio no encontro de revestimentos de parede',
+    origin: ORIGIN,
+    unit: 'm',
+    items: [c('MA.191', 1.05), c('MO.007', 0.12), c('MO.002', 0.05)],
+  },
+  {
+    code: '04.050.002',
+    description: 'Faixa de pastilha de porcelana h=10cm em parede',
+    origin: ORIGIN,
+    unit: 'm',
+    items: [c('MA.192', 0.11), c('MA.020', 0.6), c('MA.021', 0.1), c('MO.007', 0.35), c('MO.002', 0.15)],
+  },
+  {
+    code: '04.050.003',
+    description: 'Filete de granito l=5cm em parede, assentado',
+    origin: ORIGIN,
+    unit: 'm',
+    items: [c('MA.193', 1.05), c('MA.020', 0.4), c('MO.007', 0.3), c('MO.002', 0.15)],
   },
   {
     code: '09.001.020',

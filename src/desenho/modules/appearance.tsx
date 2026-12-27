@@ -358,8 +358,11 @@ export function SurfaceMaterial({
   roughness = 0.9,
   metalness = 0,
   side,
+  real,
 }: {
   kind: SurfaceKind
+  /** Always the real material, even with the view in "Cores" */
+  real?: boolean
   element?: ElementRecord
   color: string
   ghost?: boolean
@@ -368,7 +371,7 @@ export function SurfaceMaterial({
   side?: THREE.Side
 }) {
   const mode = useEditorStore((s) => s.appearance)
-  const colored = showsColor(element, mode)
+  const colored = !real && showsColor(element, mode)
   if (colored) {
     return (
       <meshStandardMaterial

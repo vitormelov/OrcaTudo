@@ -99,6 +99,10 @@ export const MAPA_COMPOSICOES: MapaComposicao[] = [
   { desenho: '04.020.010', seinfra: 'C1213', confianca: 'aproximada', obs: 'emboço misto 1:2:9 e = 20 mm (desenho: 1:2:8)' },
   { desenho: '04.020.020', seinfra: 'C4510', confianca: 'boa', obs: 'o desenho usa este código para gesso na alvenaria E no concreto' },
   { desenho: '04.030.001', seinfra: 'C4446', confianca: 'aproximada', obs: 'porcelanato polido em parede, argamassa pré-fabricada' },
+  { desenho: '04.030.002', seinfra: 'C4445', confianca: 'boa', obs: 'cerâmica acima de 30×30 em parede, argamassa pré-fabricada' },
+  { desenho: '04.050.001', seinfra: 'C1877', confianca: 'aproximada', obs: 'perfil de alumínio L, T ou U por metro' },
+  { desenho: '04.050.002', seinfra: 'C1856', confianca: 'boa', obs: 'faixa de pastilha de 5 a 14 cm' },
+  { desenho: '04.050.003', seinfra: 'C1869', confianca: 'aproximada', obs: 'peitoril de granito L = 15 cm (desenho: filete de 5 cm)' },
   { desenho: '04.040.001', seinfra: 'C2666', confianca: 'aproximada', fator: 0.01, obs: 'verga moldada em m³: comprimento × 0,10 × 0,10' },
 
   // ── Estrutura ────────────────────────────────────────────────────────────

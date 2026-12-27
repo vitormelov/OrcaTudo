@@ -66,6 +66,15 @@ Testado no navegador: desenhar, aplicar, editar à mão, aplicar de novo e impor
 da SEINFRA. **Ainda não testado gravando:** "Usar esta composição" e "Voltar ao
 padrão", na janela Trocar.
 
+- Roda de atalhos no botão do meio do mouse (segurar) e ferramentas de edição separadas das de
+  desenho na barra.
+- Montador de paredes (`components/wall/`): material, espessura, altura e faixas de acabamento por
+  face, com separação entre elas (perfil, pastilha, filete) e prévia 3D girando. As paredes salvas
+  ficam no navegador (`localStorage`, chave `orcaobra.paredes`); cada parede desenhada guarda a sua
+  cópia (`props.faceBands`), então apagar uma salva não muda o desenho. As contas das faixas estão
+  em `geometry/wallBands.ts`.
+- Cubo de vistas no canto do 3D (`components/viewport/ViewCube.tsx`): clicar ou arrastar gira.
+
 ## Como funciona
 
 A composição de um serviço do desenho é escolhida nesta ordem:
