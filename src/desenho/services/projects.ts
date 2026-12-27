@@ -1,5 +1,6 @@
 import type { Project, ProjectDocument, ProjectMeta, ElementRecord, Level } from '@/types'
 import { createId } from '@/utils/id'
+import { drawingKey as keyOf } from './drawingKey'
 import { createDefaultLevels } from '@/utils/levels'
 import { migrateSiteTapume } from '@/modules/site/tapumeMigrate'
 
@@ -8,8 +9,6 @@ import { migrateSiteTapume } from '@/modules/site/tapumeMigrate'
  * Por enquanto fica salvo neste navegador (localStorage); o próximo passo é gravar no
  * Firestore junto com o orçamento (documento à parte, por causa do limite de 1 MB).
  */
-
-const keyOf = (orcamentoId: string) => `orcaobra.desenho.${orcamentoId}`
 
 function normalizeElement(el: ElementRecord, levels: Level[]): ElementRecord {
   const levelId = el.placement?.levelId ?? levels[0]?.id ?? 'lvl_default'

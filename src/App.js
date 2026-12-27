@@ -17,6 +17,7 @@ import Orcamentos from './components/Orcamentos';
 import OrcamentoEAP from './components/OrcamentoEAP';
 import CurvaABC from './components/CurvaABC';
 import Desenho from './components/Desenho';
+import Desenhos from './components/Desenhos';
 import Comparativo from './components/Comparativo';
 import Gestao from './components/gestao/Gestao';
 import GestaoObra from './components/gestao/GestaoObra';
@@ -110,6 +111,13 @@ function App() {
               <Route path="/orcamentos/:id/desenho" element={
                 <PrivateRoute>
                   <Desenho />
+                </PrivateRoute>
+              } />
+              <Route path="/desenho" element={
+                <PrivateRoute>
+                  <AppShell>
+                    <Desenhos />
+                  </AppShell>
                 </PrivateRoute>
               } />
               <Route path="/orcamentos/:id/curva-abc" element={

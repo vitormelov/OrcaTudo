@@ -56,8 +56,10 @@ O `.env` é opcional: `src/firebase/config.js` já tem os valores padrão.
 ## O que está pronto
 
 - Editor 3D na aba Desenho, com a guarita e o giro de 90°.
+- "Desenho" no cabeçalho do site (`/desenho`, `src/components/Desenhos.js`): escolhe o orçamento a desenhar.
+- Esc para qualquer ação, inclusive arrastos: todo arrasto novo usa `trackDrag` (`src/desenho/modules/drag.ts`).
 - "Aplicar na EAP", com resumo, pendências e selos "Desenho" / "Desenho · editada".
-- De-para de 193 serviços do desenho para a SEINFRA.
+- De-para de 218 serviços do desenho para a SEINFRA.
 - Preço do desenho pelo catálogo da empresa.
 - "Trocar" e "Editar" a composição, na aba Custo do elemento.
 - Importação de composições SEINFRA, com os insumos, pelo resumo do Aplicar.
@@ -78,6 +80,12 @@ padrão", na janela Trocar.
   `orcaobra.pisos`. A moldura e o menu são os mesmos do de parede (`components/builder/`).
 - Rodapé lado a lado (`geometry/skirting.ts`): por padrão só onde o piso encontra parede, sem as portas.
   O que o usuário marca fica em `skirtingSides` do piso (índice do lado → sim/não) e vence o automático.
+- Editar (`components/edit/`): na roda, na barra, em E D e no painel. Abre uma tela com o objeto girando, as
+  opções dele (`propertiesSchema` do módulo) e o custo; só grava em "Salvar". Parede e piso abrem o montador
+  deles. Objeto novo ganha a tela sozinho ao declarar os campos.
+- Barracões: paredes (fechado, meia parede ou aberto), material e piso. A regra e as medidas ficam em
+  `modules/site/shed.ts`, usadas pelo 3D e pelo custo. O barracão da SEINFRA (C0369) é só estrutura, telhado e
+  elétrica: paredes e piso são serviços à parte. As centrais escolhem só o piso.
 - Cubo de vistas no canto do 3D (`components/viewport/ViewCube.tsx`): clicar ou arrastar gira.
 
 ## Como funciona

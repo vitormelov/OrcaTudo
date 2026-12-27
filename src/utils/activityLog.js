@@ -30,10 +30,12 @@ export function rotuloRota(pathname) {
   if (pathname === '/insumos') return 'Insumos';
   if (pathname === '/composicoes') return 'Composições';
   if (pathname === '/orcamentos') return 'Orçamentos';
+  if (pathname === '/desenho') return 'Desenho';
   if (pathname === '/comparativo') return 'Comparativo';
   if (pathname === '/empresas') return 'Seleção de empresa';
   if (pathname.startsWith('/orcamentos/') && pathname.endsWith('/eap')) return 'EAP do orçamento';
   if (pathname.startsWith('/orcamentos/') && pathname.endsWith('/curva-abc')) return 'Curva ABC';
+  if (pathname.startsWith('/orcamentos/') && pathname.endsWith('/desenho')) return 'Desenho do orçamento';
   if (pathname === '/assinatura-necessaria') return 'Trial expirado';
   return pathname;
 }

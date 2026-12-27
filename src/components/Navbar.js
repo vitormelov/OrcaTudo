@@ -6,7 +6,7 @@ import { useEmpresa } from '../contexts/EmpresaContext';
 import {
   FaHome, FaBoxes, FaLayerGroup, FaFileInvoiceDollar,
   FaBalanceScale, FaUser, FaSignOutAlt, FaBuilding, FaUsersCog, FaBookOpen,
-  FaClipboardCheck
+  FaClipboardCheck, FaDraftingCompass
 } from 'react-icons/fa';
 import Logo from './Logo';
 import { diasTrialRestantes, isContaTrial, isTrialExpirado } from '../utils/trial';
@@ -39,7 +39,7 @@ function NavigationBar() {
   const mostrarTrial = isContaTrial(perfil) && !isTrialExpirado(perfil) && diasTrial != null;
 
   return (
-    <Navbar expand="lg" className="mb-3 app-navbar" variant="dark">
+    <Navbar expand="xl" className="mb-3 app-navbar" variant="dark">
       <Container>
         <Navbar.Brand as={Link} to={naSelecao ? '/empresas' : '/app'} className="d-flex align-items-center">
           <Logo height={44} />
@@ -65,6 +65,10 @@ function NavigationBar() {
                 <FaFileInvoiceDollar className="me-1" />
                 Orçamentos
               </Nav.Link>
+              <Nav.Link as={Link} to="/desenho" className="d-flex align-items-center">
+                <FaDraftingCompass className="me-1" />
+                Desenho
+              </Nav.Link>
               <Nav.Link as={Link} to="/comparativo" className="d-flex align-items-center">
                 <FaBalanceScale className="me-1" />
                 Comparativo
@@ -84,7 +88,7 @@ function NavigationBar() {
               </Navbar.Text>
             )}
             {empresaNome && !naSelecao && (
-              <Navbar.Text className="text-white me-3 d-none d-md-inline">
+              <Navbar.Text className="text-white me-3 d-none d-md-inline d-xl-none d-xxl-inline">
                 <FaBuilding className="me-1" />
                 {empresaNome}
               </Navbar.Text>
