@@ -34,6 +34,7 @@ import type { ElementRecord, Vec2, Vec3 } from '@/types'
 import { useSiteLabels } from '@/modules/site/SiteLabel'
 import { PlacementGhost } from '@/components/viewport/PlacementGhost'
 import { SectionLevels } from '@/components/viewport/SectionLevels'
+import { ToolWheel } from './ToolWheel'
 import { PackageToggles } from '@/components/viewport/PackageToggles'
 
 /** Tools whose clicks use the snapped cursor on the active level plane */
@@ -999,6 +1000,7 @@ export function Viewport() {
       </Canvas>
       <ViewControls />
       <PackageToggles />
+      <ToolWheel />
       <ViewportHints />
     </div>
   )
@@ -1259,10 +1261,10 @@ function ViewportHints() {
               : 'Clique para continuar · Tab digita o comprimento · altura (e prumada) no painel · Esc termina'
             : 'Clique onde fica o ponto (quantos quiser) · a altura do piso fica no painel · Esc termina'
         return corte
-          ? 'Corte · cada linha tracejada é um pavimento, com sua cota · Botão direito ou meio: arrastar · Scroll: zoom · 3D ou Planta para voltar a desenhar'
+          ? 'Corte · cada linha tracejada é um pavimento, com sua cota · Botão direito ou meio: arrastar · Segure o meio parado: atalhos · Scroll: zoom · 3D ou Planta para voltar a desenhar'
           : plan
-          ? 'Planta baixa · Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito ou meio: arrastar · Scroll: zoom · 3D volta à perspectiva'
-          : 'Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito: orbitar · Meio: pan · Scroll: zoom'
+          ? 'Planta baixa · Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito ou meio: arrastar · Segure o meio parado: atalhos · Scroll: zoom · 3D volta à perspectiva'
+          : 'Clique para selecionar · Arraste no vazio: janela de seleção · Botão direito: orbitar · Meio: arrastar · Segure o meio parado: atalhos · Scroll: zoom'
     }
   }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, plan, corte, underlayFirst, copyHint])
 

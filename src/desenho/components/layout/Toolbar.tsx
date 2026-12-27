@@ -3,6 +3,7 @@ import { useEditorStore, type FootingPreset } from '@/store/editorStore'
 import { ToolIcon } from '@/components/ui/ToolIcon'
 import { tryCreateCeilingFromSelection } from '@/modules'
 import { rememberGroupTool, TOOLS_BY_PACKAGE, type ToolEntry } from '@/components/layout/tools'
+import { activateTool } from '@/components/layout/activateTool'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 
 /** Tools that open a flyout to pick a variant before placing */
@@ -64,19 +65,12 @@ export function Toolbar() {
                 tryCreateCeilingFromSelection()
                 return
               }
-              // Apagar with something selected: deletes all of it right away.
-              if (tool.id === 'delete' && selectedIds.length > 0) {
-                const n = selectedIds.length
-                useEditorStore.getState().deleteSelected()
-                useEditorStore.getState().notify(n === 1 ? '1 elemento apagado' : `${n} elementos apagados`)
-                return
-              }
               if (hasFlyout) {
                 const r = e.currentTarget.getBoundingClientRect()
                 setFlyout((f) => (f?.toolId === tool.id ? null : { toolId: tool.id, top: r.top, left: r.right + 6 }))
                 return
               }
-              setActiveTool(tool.id)
+              activateTool(tool.id)
             }}
             className={`group relative flex flex-col items-center gap-0.5 rounded-[var(--radius-md)] px-1 py-2 transition-all duration-[var(--transition)] ${
               active
