@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
+import { Headlight } from '@/components/builder/Headlight'
 import { SurfaceMaterial, type SurfaceKind } from '@/modules/appearance'
 import { faceSlabs, finishColor, FinishSlab, normalizeFinishes, TrimSlab } from '@/modules/finishes'
 import { trimDepth, WALL_FACES } from '@/modules/wall'
@@ -27,15 +28,6 @@ export function WallPreview({ wall, face, spin, peel }: { wall: WallType; face: 
       <Turntable height={wall.height} face={face} spin={spin} />
     </Canvas>
   )
-}
-
-/** The light goes with the camera, so the face being looked at is never in the dark. */
-function Headlight() {
-  const ref = useRef<THREE.DirectionalLight>(null)
-  useFrame(({ camera }) => {
-    ref.current?.position.set(1.2, 2.5, 0).applyQuaternion(camera.quaternion).add(camera.position)
-  })
-  return <directionalLight ref={ref} intensity={1.5} />
 }
 
 /**

@@ -3,6 +3,7 @@ import { useEditorStore } from '@/store/editorStore'
 import { groupToolId, TOOLS_BY_PACKAGE } from '@/components/layout/tools'
 import { sectionBoxAroundSelection } from '@/components/viewport/SectionBox'
 import { useWallBuilder } from '@/components/wall/wallBuilderStore'
+import { useFloorBuilder } from '@/components/floor/floorBuilderStore'
 import { rotateSelection90 } from '@/modules/structure/connections'
 import { cancelCopy, confirmCopyPick, copyToClipboard, getClipboard, startCopy, startCopyPlacement, startMove, useCopyTool } from '@/modules/copy'
 
@@ -15,7 +16,7 @@ export function useEditorShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       // The wall builder is open over the drawing: its keys are its own.
-      if (useWallBuilder.getState().target) return
+      if (useWallBuilder.getState().target || useFloorBuilder.getState().target) return
       const target = e.target as HTMLElement | null
       if (
         target &&

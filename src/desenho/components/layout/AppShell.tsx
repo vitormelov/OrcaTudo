@@ -10,6 +10,7 @@ import { formatCurrency } from '@/utils/format'
 import { BudgetView } from '@/components/budget/BudgetView'
 import { AplicarNaEap } from '@/components/layout/AplicarNaEap'
 import { WallBuilder } from '@/components/wall/WallBuilder'
+import { FloorBuilder } from '@/components/floor/FloorBuilder'
 import type { WorkspaceId } from '@/types'
 
 const WORKSPACES: { id: WorkspaceId; label: string; dot: string }[] = [
@@ -156,6 +157,7 @@ export function AppShell() {
         {panelOpen && <SidePanel />}
       </div>
       <WallBuilder />
+      <FloorBuilder />
       {inBudget && (
         <main className="min-h-0 flex-1">
           <BudgetView />

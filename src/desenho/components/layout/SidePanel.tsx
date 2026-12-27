@@ -30,6 +30,7 @@ import { COLUMN_FACES, COLUMN_FINISHES, columnMeasures, DEFAULT_FINISH_COLOR, FI
 import { faceLayers } from '@/modules/finishes'
 import { hasFaceBands, WALL_FACES, wallFinishes, wallNetArea } from '@/modules/wall'
 import { WallBuildCard } from '@/components/wall/WallBuildCard'
+import { FloorBuildCard } from '@/components/floor/FloorBuildCard'
 import { BEAM_FACES, beamMeasures } from '@/modules/structure/beam'
 import { excavationMeasures, excavationLevels } from '@/modules/site/excavation'
 import { getFacilityProps, getLocacaoProps, getRoadProps } from '@/modules/site/canteiro'
@@ -235,6 +236,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       {element.type === 'footing' && <BlockPiles footing={element} elements={elements} />}
       {element.type === 'pile' && <PileEditor pile={element} elements={elements} />}
       {element.type === 'column' && <ColumnFinishes column={element} elements={elements} />}
+      {element.type === 'floor' && <FloorBuildCard floor={element} elements={elements} />}
       {element.type === 'wall' && <WallBuildCard wall={element} elements={elements} />}
       {element.type === 'wall' && !hasFaceBands(element) && <WallFinishes wall={element} elements={elements} />}
       {element.type === 'beam' && <BeamFinishes beam={element} />}
@@ -798,7 +800,7 @@ function QuickStart() {
         <p>
           Comece pela <b>Parede (1)</b>: clique canto a canto e feche no ponto inicial. No
           menu dela, <b>Montar nova parede</b> define o bloco e os acabamentos de cada lado. Depois
-          desenhe o <b>Piso (2)</b> e insira portas e janelas clicando nas paredes. O orçamento
+          desenhe o <b>Piso (2)</b>, que também se monta por camadas, e insira portas e janelas clicando nas paredes. O orçamento
           atualiza sozinho.
         </p>
       )}

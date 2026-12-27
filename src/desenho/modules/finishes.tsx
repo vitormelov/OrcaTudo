@@ -60,7 +60,7 @@ function seeded(seed: number) {
   let x = seed
   return () => ((x = (x * 16807) % 2147483647) - 1) / 2147483646
 }
-type FinishTexture = 'textura' | 'ceramica' | 'porcelanato' | 'pastilha'
+export type FinishTexture = 'textura' | 'ceramica' | 'porcelanato' | 'pastilha' | 'madeira' | 'brita'
 export function baseTexture(kind: FinishTexture) {
   const hit = textureCache.get(kind)
   if (hit) return hit
@@ -81,6 +81,37 @@ export function baseTexture(kind: FinishTexture) {
     g.fillStyle = '#a5a19a'
     g.fillRect(0, 0, size, 5)
     g.fillRect(0, 0, 5, size)
+  } else if (kind === 'madeira') {
+    // four boards with staggered ends and a light grain
+    const n = 4
+    const s = size / n
+    for (let i = 0; i < n; i++) {
+      const v = Math.floor(205 + rnd() * 45)
+      g.fillStyle = `rgb(${v},${v},${v})`
+      g.fillRect(0, i * s, size, s)
+      g.strokeStyle = 'rgba(0,0,0,0.09)'
+      for (let k = 0; k < 7; k++) {
+        const y = i * s + rnd() * s
+        g.lineWidth = 0.6 + rnd() * 1.4
+        g.beginPath()
+        g.moveTo(0, y)
+        g.bezierCurveTo(size / 3, y + rnd() * 6 - 3, (2 * size) / 3, y + rnd() * 6 - 3, size, y)
+        g.stroke()
+      }
+      g.fillStyle = 'rgba(0,0,0,0.4)'
+      g.fillRect(0, i * s, size, 1.5)
+      g.fillRect(((i * 0.37) % 1) * size, i * s, 1.5, s)
+    }
+  } else if (kind === 'brita') {
+    g.fillStyle = '#6d6a64'
+    g.fillRect(0, 0, size, size)
+    for (let i = 0; i < 420; i++) {
+      const v = Math.floor(120 + rnd() * 120)
+      g.fillStyle = `rgb(${v},${v},${v})`
+      g.beginPath()
+      g.ellipse(rnd() * size, rnd() * size, 5 + rnd() * 7, 4 + rnd() * 5, rnd() * 3, 0, Math.PI * 2)
+      g.fill()
+    }
   } else if (kind === 'pastilha') {
     // 4 × 4 small tiles, each in its own tone
     const n = 4
@@ -191,7 +222,9 @@ export function finishServiceTotals(faces: FaceFinish[], smoothBase = false) {
 }
 
 /** Real-size tile of the finish textures (m). */
-const FINISH_TILE: Record<FinishTexture, [number, number]> = {
+export const FINISH_TILE: Record<FinishTexture, [number, number]> = {
+  madeira: [1.2, 0.8],
+  brita: [0.4, 0.4],
   ceramica: [0.45, 0.45],
   pastilha: [0.1, 0.1],
   porcelanato: [TILE, TILE],

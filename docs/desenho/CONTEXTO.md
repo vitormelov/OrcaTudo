@@ -73,6 +73,11 @@ padrão", na janela Trocar.
   ficam no navegador (`localStorage`, chave `orcaobra.paredes`); cada parede desenhada guarda a sua
   cópia (`props.faceBands`), então apagar uma salva não muda o desenho. As contas das faixas estão
   em `geometry/wallBands.ts`.
+- Montador de piso (`components/floor/`): camadas de baixo para cima (lastro, lona, contrapiso, mantas,
+  proteção mecânica, acabamento) e rodapé. Lista das camadas em `modules/floor/layers.ts`; pisos salvos em
+  `orcaobra.pisos`. A moldura e o menu são os mesmos do de parede (`components/builder/`).
+- Rodapé lado a lado (`geometry/skirting.ts`): por padrão só onde o piso encontra parede, sem as portas.
+  O que o usuário marca fica em `skirtingSides` do piso (índice do lado → sim/não) e vence o automático.
 - Cubo de vistas no canto do 3D (`components/viewport/ViewCube.tsx`): clicar ou arrastar gira.
 
 ## Como funciona

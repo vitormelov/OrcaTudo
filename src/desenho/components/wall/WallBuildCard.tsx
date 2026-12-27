@@ -1,6 +1,7 @@
 import type { ElementRecord } from '@/types'
 import { hasFaceBands, WALL_FACES, wallBands, wallFaceMeasures } from '@/modules/wall'
-import { flipWall, setWallsProps, useWallTypes, wallTypePropsFor } from '@/modules/wall/wallTypes'
+import { flipWall, useWallTypes, wallTypePropsFor } from '@/modules/wall/wallTypes'
+import { setElementsProps } from '@/modules/typeLibrary'
 import { inputClass } from '@/components/ui/fields'
 import { useEditorStore } from '@/store/editorStore'
 import { formatArea } from '@/utils/format'
@@ -29,7 +30,7 @@ export function WallBuildCard({ wall, elements }: { wall: ElementRecord; element
           value={current?.id ?? ''}
           onChange={(e) => {
             const t = types.find((x) => x.id === e.target.value)
-            if (t) setWallsProps([wall.id], (el) => wallTypePropsFor(el, t))
+            if (t) setElementsProps([wall.id], (el) => wallTypePropsFor(el, t))
           }}
         >
           <option value="" disabled>

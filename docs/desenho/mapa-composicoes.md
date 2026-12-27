@@ -13,10 +13,10 @@ Preços: SEINFRA 028, como estão em `public/composicoes/seinfra.json`.
 
 | | Quantidade |
 |---|---:|
-| Boa | 49 |
-| Aproximada | 82 |
-| Própria | 66 |
-| **Total** | **197** |
+| Boa | 62 |
+| Aproximada | 84 |
+| Própria | 68 |
+| **Total** | **214** |
 
 | Código desenho | Serviço no desenho | Un. | Sugestão | SEINFRA | Composição SEINFRA | Un. | Preço | Observação |
 |---|---|---|---|---|---|---|---:|---|
@@ -108,6 +108,23 @@ Preços: SEINFRA 028, como estão em `public/composicoes/seinfra.json`.
 | 08.001.010 | Piso porcelanato polido 60x60cm inclusive argamassa e rejunte | m² | Boa | C3002 | PORCELANATO RETIFICADO POLIDO C/ ARG. PRÉ-FABRICADA - P/ PISO | M2 | R$ 125,18 |  |
 | 08.001.020 | Piso em cimento queimado e = 3cm com junta plástica | m² | Aproximada | C3450 | PISO CIMENTADO ESP.=1,50cm C/ JUNTA PLÁSTICA ( 27x3 )mm EM MÓDULOS ( 1,00x1,00 )m | M2 | R$ 63,46 | cimentado e = 1,5 cm com junta plástica (desenho: 3 cm) |
 | 08.002.010 | Contrapiso em argamassa traço 1:4 e = 3cm | m² | Boa | C2179 | REGULARIZAÇÃO DE BASE C/ ARGAMASSA CIMENTO E AREIA S/ PENEIRAR, TRAÇO 1:4 - ESP= 3cm | M2 | R$ 28,68 |  |
+| 08.001.030 | Piso vinílico em placas e = 2 mm, colado | m² | Boa | C4504 | PISO VINÍLICO TIPO "PAVIFLEX", e=2,0mm - FORNECIMENTO E COLOCAÇÃO | M2 | R$ 111,54 |  |
+| 08.001.040 | Piso laminado de madeira e = 8 mm, encaixado | m² | **Própria** | — |  |  | — | SEINFRA não tem piso laminado |
+| 08.001.050 | Piso em taco de madeira colado | m² | Boa | C2297 | TACOS DE MADEIRA C/COLA À BASE DE PVA | M2 | R$ 199,56 |  |
+| 08.001.060 | Piso em granito polido e = 2 cm, assentado com argamassa | m² | Aproximada | C4065 | GRANITO POLIDO E=2cm, CINZA, ARGAMASSA DE CIMENTO E AREIA 1:4, C/ REJUNTAMENTO | M2 | R$ 378,59 | granito cinza e = 2 cm; o preço muda com a cor |
+| 08.001.070 | Piso em granilite polido, moldado no local | m² | Boa | C2234 | REVESTIMENTOS DE PISOS C/GRANILITE | M2 | R$ 150,47 |  |
+| 08.002.020 | Contrapiso em argamassa traço 1:3 e = 6cm | m² | Boa | C2188 | REGULARIZAÇÃO DE SUPERFÍCIES HORIZONTAIS E VERTICAIS C/ ARGAMASSA DE CIMENTO E AREIA S/ PENEIRAMENTO, TRAÇO 1:3, ESP.= 6cm P/ APLICAÇÃO DE IMPERMEABILIZAÇÃO | M2 | R$ 67,93 | regularização 1:3 e = 6 cm, para receber impermeabilização |
+| 08.003.001 | Impermeabilização com manta asfáltica e = 3 mm | m² | Boa | C5017 | IMPERMEABILIZAÇÃO COM MANTA ASFÁLTICA, CLASSE B, ESTRUTURADA COM POLIESTER NÃO TECIDO, FACES EM POLIETILENO, TIPO II, E=3MM | M2 | R$ 62,70 | manta classe B tipo II |
+| 08.003.002 | Impermeabilização com manta asfáltica e = 4 mm | m² | Boa | C5020 | IMPERMEABILIZAÇÃO COM MANTA ASFÁLTICA, CLASSE B, ESTRUTURADA COM POLIESTER NÃO TECIDO, FACES EM POLIETILENO, TIPO III, E=4MM | M2 | R$ 75,87 | manta classe B tipo III |
+| 08.003.010 | Impermeabilização com argamassa polimérica e tela de poliéster | m² | Boa | C4722 | IMPERMEABILIZAÇÃO À BASE DE ARGAMASSA POLIMÉRICA, RESINA TERMOPLÁSTICA E TELA DE POLIESTER MALHA 2X2MM (SUPERFÍCIE EM CONTATO DIRETO COM A ÁGUA) | M2 | R$ 43,42 |  |
+| 08.003.020 | Impermeabilização de rebaixo de banheiro e cozinha com tinta asfáltica | m² | Boa | C1472 | IMPERMEABILIZAÇÃO P/ REBAIXO BANHEIRO E COZINHA C/TINTA ASFÁLTICA | M2 | R$ 19,72 |  |
+| 08.003.030 | Proteção mecânica em argamassa traço 1:4 e = 2cm | m² | Boa | C5025 | PROTEÇÃO MECÂNICA, COM ARGAMASSA DE CIMENTO E AREIA TRAÇO 1:4, E=2CM | M2 | R$ 34,83 |  |
+| 08.003.040 | Isolamento térmico em placa de isopor e = 2 cm | m² | Boa | C2829 | FORNECIMENTO E COLOCAÇÃO DE ISOPOR 20MM (PLACA DE 1,20 X 0,60M) | M2 | R$ 23,97 |  |
+| 08.003.050 | Manta acústica em polietileno e = 3 mm sob o piso | m² | **Própria** | — |  |  | — | SEINFRA não tem manta acústica de piso |
+| 08.020.030 | Rodapé de madeira h=7cm | m | Aproximada | C2242 | RODAPÉ DE PEROBA (7X1.5)cm | M | R$ 35,37 | rodapé de peroba 7 × 1,5 cm |
+| 08.020.040 | Rodapé vinílico h=5cm | m | Boa | C4505 | RODAPÉ VINÍLICO, H=5cm - FORNECIMENTO E COLOCAÇÃO | M | R$ 27,12 |  |
+| 08.020.050 | Rodapé de granito h=10cm | m | Boa | C4001 | RODAPÉ DE GRANITO H=10 cm | M | R$ 49,69 |  |
+| 08.020.060 | Rodapé de granilite h=10cm | m | Boa | C2246 | RODAPÉ PRE-MOLDADO DE GRANILITE H= 10cm | M | R$ 67,12 |  |
 | 08.010.001 | Forro de gesso acartonado liso incluindo estrutura | m² | Boa | C4294 | FORRO DE GESSO ACARTONADO ESTRUTURADO - FORNECIMENTO E MONTAGEM | M2 | R$ 71,94 |  |
 | 08.010.010 | Forro de PVC em réguas 200mm incluindo estrutura | m² | Boa | C4468 | FORRO PVC - LAMBRI (100x6000 OU 200x6000)mm - FORNECIMENTO E MONTAGEM | M2 | R$ 69,54 |  |
 | 08.020.001 | Rodapé cerâmico h=7cm inclusive assentamento | m | **Própria** | — |  |  | — |  |
