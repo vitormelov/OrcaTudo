@@ -15,7 +15,7 @@ export function WallBuildCard({ wall, elements }: { wall: ElementRecord; element
   const open = useWallBuilder((s) => s.open)
   const updateElementProps = useEditorStore((s) => s.updateElementProps)
   const banded = hasFaceBands(wall)
-  const differ = banded || !!wall.props.faceFinishes
+  const differ = banded || !!wall.props.faceFinishes || !!wall.props.finishRange || !!wall.props.existing
   const small = 'flex-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-3 py-1.5 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
   const current = types.find((t) => t.id === wall.props.wallTypeId)
   const measures = banded ? wallFaceMeasures(wall, elements) : []
@@ -50,7 +50,7 @@ export function WallBuildCard({ wall, elements }: { wall: ElementRecord; element
             <p className="min-w-0 text-[11px] leading-snug text-[var(--color-text-muted)]">
               <b className="text-[var(--color-text)]">{f.label}:</b> {faceSummary(wallBands(wall, f.id))}
               <br />
-              {measures[i].bands.map((b) => formatArea(b.area)).join(' + ')}
+              {measures[i].bands.map((b) => formatArea(b.area)).join(' + ') || 'sem revestimento nesta altura'}
             </p>
           </div>
         ))}

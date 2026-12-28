@@ -1,3 +1,5 @@
+import { quantifyElement } from '@/engine/quantify'
+import { isExisting } from '@/engine/existing'
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { floorModule, getFloorProps } from '@/modules/floor'
@@ -53,23 +55,23 @@ function startingFloor(target: FloorTarget): FloorType {
 }
 
 /** Services of one m² of this floor, and one metre of its skirting, priced like the drawing. */
-function useFloorCost(floor: FloorType) {
+function useFloorCost(floor: FloorType, existing: unknown) {
   const budget = useEditorStore((s) => s.budget)
   const catalogo = useCatalogoEmpresa((s) => s.idx)
   return useMemo(() => {
     const catalog = pricingFor(budget).items
     const el: ElementRecord = {
-      ...floorModule.create({ props: { ...floorTypeProps(floor), skirting: null, vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] } }),
+      ...floorModule.create({ props: { ...floorTypeProps(floor), existing, skirting: null, vertices: [[0, 0], [1, 0], [1, 1], [0, 1]] } }),
       id: 'montador',
       meta: { createdAt: 0, updatedAt: 0 },
     }
-    const lines = floorModule.quantify(el, { elements: [el], catalog, levels: [], getRelated: () => [], getByHost: () => [] })
+    const lines = quantifyElement(floorModule, el, { elements: [el], catalog, levels: [], getRelated: () => [], getByHost: () => [] })
     const code = skirtingDef(floor.skirting)?.code
-    const skirting = code ? lineFromCatalog(catalog, code, 1, 'rodapé', el.id, el.type) : null
+    const skirting = code && !isExisting(el, 'rodape') ? lineFromCatalog(catalog, code, 1, 'rodapé', el.id, el.type) : null
     return { lines, skirting, total: lines.reduce((s, l) => s + l.subtotal, 0) }
     // `catalogo`: prices change when the company's catalog arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [floor, budget, catalogo])
+  }, [floor, existing, budget, catalogo])
 }
 
 const NOT_STORED = 'O navegador não deixou guardar este piso: ele some quando você fechar a página'
@@ -83,7 +85,7 @@ function Builder({ target }: { target: FloorTarget }) {
   const elements = useEditorStore((s) => s.elements)
   const typeCount = useFloorTypes((s) => s.types.length)
   const drawn = target.kind === 'type' ? floorsOfType(elements, target.id).length : 0
-  const cost = useFloorCost(floor)
+  const cost = useFloorCost(floor, target.kind === 'floor' ? elements.find((e) => e.id === target.id)?.props.existing : undefined)
   const finish = finishOf(floor.layers)
   const empty = floor.layers.length === 0
 

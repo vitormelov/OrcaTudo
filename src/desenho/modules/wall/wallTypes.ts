@@ -44,7 +44,11 @@ export function flipWall(id: string) {
       const { a, b } = v as { a?: unknown; b?: unknown }
       return { ...(b !== undefined && { a: b }), ...(a !== undefined && { b: a }) }
     }
-    return { faceBands: swap(el.props.faceBands), faceFinishes: swap(el.props.faceFinishes), wallFlipped: !el.props.wallFlipped }
+    // What is already there goes along with its finish.
+    const existing = Array.isArray(el.props.existing)
+      ? el.props.existing.map((p) => String(p).replace(/^[ab]:/, (f) => (f === 'a:' ? 'b:' : 'a:')))
+      : undefined
+    return { existing, finishRange: swap(el.props.finishRange), faceBands: swap(el.props.faceBands), faceFinishes: swap(el.props.faceFinishes), wallFlipped: !el.props.wallFlipped }
   })
 }
 

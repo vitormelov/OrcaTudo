@@ -76,7 +76,7 @@ export function placeCopies(ids: string[], offsets: Vec2[]) {
   const source = copySet(ids, store.elements)
   if (!source.length || !offsets.length) return
   const created = buildCopies(source, offsets, store.elements)
-  store.addElements(created)
+  store.addElements(created, true)
   // Select the copies of what was picked (not the footing / openings that came along).
   const perCopy = source.length
   const picked = new Set(ids)

@@ -25,10 +25,12 @@ import {
 } from '@/modules/structure/pile'
 import { PILE_DIAMETERS } from '@/data/costCatalog'
 import { UnderlayCard } from '@/components/layout/UnderlayCard'
+import { ExistingCard, FinishHeightCard } from '@/components/layout/ScopeCards'
+import { fullyExisting } from '@/engine/existing'
 import { ColumnsBatchCard, ConnectionsCard } from '@/components/layout/ConnectionsCard'
 import { COLUMN_FACES, COLUMN_FINISHES, columnMeasures, DEFAULT_FINISH_COLOR, FINISH_PRESETS, finishColor, type ColumnFinish } from '@/modules/structure/column'
 import { faceLayers } from '@/modules/finishes'
-import { hasFaceBands, WALL_FACES, wallFinishes, wallNetArea } from '@/modules/wall'
+import { hasFaceBands, WALL_FACES, wallFaceMeasures, wallFinishes } from '@/modules/wall'
 import { WallBuildCard } from '@/components/wall/WallBuildCard'
 import { FloorBuildCard } from '@/components/floor/FloorBuildCard'
 import { BEAM_FACES, beamMeasures } from '@/modules/structure/beam'
@@ -144,6 +146,8 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
           ))}
         </ul>
         <CostBadge value={costOf(selectedIds)} onClick={onShowCost} />
+        <ExistingCard selected={selected} />
+        <FinishHeightCard selected={selected} />
         <ColumnsBatchCard selected={selected} />
         <p className="text-[11px] text-[var(--color-text-muted)]">Arraste qualquer um deles para mover a seleção inteira · Copiar (CO) faz cópias.</p>
         <button
@@ -173,6 +177,8 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       </div>
 
       <CostBadge value={costOf([element.id])} onClick={onShowCost} />
+
+      <ExistingCard selected={selected} />
 
       {/* Parede and piso have their own card with the way to the builder. */}
       {element.type !== 'wall' && element.type !== 'floor' && canEdit(element) && (
@@ -222,6 +228,7 @@ function CharacteristicsPanel({ onShowCost }: { onShowCost: () => void }) {
       {element.type === 'wall' && <WallBuildCard wall={element} elements={elements} />}
       {element.type === 'wall' && !hasFaceBands(element) && <WallFinishes wall={element} elements={elements} />}
       {element.type === 'beam' && <BeamFinishes beam={element} />}
+      <FinishHeightCard selected={selected} />
 
       {!isHosted && (
         <details className="rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-3">
@@ -507,13 +514,14 @@ function BeamFinishes({ beam }: { beam: ElementRecord }) {
 
 function WallFinishes({ wall, elements }: { wall: ElementRecord; elements: ElementRecord[] }) {
   const all = wallFinishes(wall)
-  const area = wallNetArea(wall, elements)
-  const total = WALL_FACES.reduce((sum, f) => sum + (faceLayers(wall, f.id, all).length ? area : 0), 0)
+  const areas = new Map(wallFaceMeasures(wall, elements).map((m) => [m.face.id as string, m.bands.reduce((s, b) => s + b.area, 0)]))
+  const area = (id: string) => areas.get(id) ?? 0
+  const total = WALL_FACES.reduce((sum, f) => sum + (faceLayers(wall, f.id, all).length ? area(f.id) : 0), 0)
   return (
     <FinishesEditor
       element={wall}
       all={all}
-      faces={WALL_FACES.map((f) => ({ id: f.id, label: f.id.toUpperCase(), area }))}
+      faces={WALL_FACES.map((f) => ({ id: f.id, label: f.id.toUpperCase(), area: area(f.id) }))}
       coatColor={String(wall.props.finishColor ?? DEFAULT_FINISH_COLOR)}
       totalArea={total}
       note="Cada face da parede pode ter o seu revestimento (ex.: porcelanato só do lado do banheiro). As camadas aparecem no 3D, com a espessura real."
@@ -1021,7 +1029,7 @@ function ElementCostPanel() {
       </div>
 
       {lines.length === 0 ? (
-        <p className="text-sm text-[var(--color-text-muted)]">Esse elemento ainda não gera custo.</p>
+        <p className="text-sm text-[var(--color-text-muted)]">{selected.every(fullyExisting) ? 'Já existe no local: está fora do orçamento.' : 'Esse elemento ainda não gera custo.'}</p>
       ) : (
         <>
           <p className="text-xs text-[var(--color-text-muted)]">

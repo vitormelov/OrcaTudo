@@ -87,6 +87,12 @@ padrão", na janela Trocar.
 - Barracões: paredes (fechado, meia parede ou aberto), material e piso. A regra e as medidas ficam em
   `modules/site/shed.ts`, usadas pelo 3D e pelo custo. O barracão da SEINFRA (C0369) é só estrutura, telhado e
   elétrica: paredes e piso são serviços à parte. As centrais escolhem só o piso.
+- **Já existe no local** (`engine/existing.ts`): `props.existing` lista as partes que já estão lá (`base` é a peça,
+  `*` é tudo) e ficam fora do orçamento, das regras e dos avisos. Aparecem em cinza. No painel: Tudo, Só o
+  acabamento ou Nada, e parte por parte. "Desenhar como já existente", na barra de vista, marca o que for
+  desenhado. Objeto novo com acabamento declara as partes em `parts` no módulo.
+- **Altura do revestimento** (`modules/finishRange.ts`): `props.finishRange` guarda de onde até onde vai o
+  acabamento, por face da parede ou no pilar inteiro. "Até o forro" lê a altura do forro que encosta na face.
 - Cubo de vistas no canto do 3D (`components/viewport/ViewCube.tsx`): clicar ou arrastar gira.
 
 ## Como funciona

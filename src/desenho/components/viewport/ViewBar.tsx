@@ -68,6 +68,8 @@ export function ViewBar() {
   const mode = useEditorStore((s) => s.viewMode)
   const sectionDir = useEditorStore((s) => s.sectionDir)
   const section = useSectionBox((s) => s.enabled)
+  const existing = useEditorStore((s) => s.drawExisting)
+  const setExisting = useEditorStore((s) => s.setDrawExisting)
   const views = [
     { label: '3D', on: mode === '3d', act: () => requestCamera('iso'), title: 'Vista 3D de todo o projeto' },
     { label: 'Planta', on: mode === 'planta', act: () => requestCamera('top'), title: 'Planta baixa do pavimento ativo' },
@@ -86,6 +88,16 @@ export function ViewBar() {
             </button>
           ))}
         </div>
+        <div className="mx-1 h-4 w-px bg-[var(--color-border)]" />
+        <button
+          type="button"
+          aria-pressed={existing}
+          onClick={() => setExisting(!existing)}
+          title="Ligado: o que você desenhar já existe no local. Só o acabamento entra no orçamento."
+          className={existing ? 'whitespace-nowrap rounded-[var(--radius-sm)] bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900' : barButton}
+        >
+          Desenhar como já existente
+        </button>
         <div className="ml-auto flex items-center gap-0.5">
           {mode === '3d' && section && (
             <button type="button" className={barButton} onClick={resetSectionBox} title="Voltar a caixa de corte para envolver tudo">

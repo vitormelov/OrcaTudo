@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
+import { BASE, isExisting, type ElementPart } from '@/engine/existing'
 import { because, compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
 import { IDENTITY_TRANSFORM } from '@/types'
 import type { ElementRecord, Vec2 } from '@/types'
@@ -30,11 +31,12 @@ import {
   finishColor,
   finishServiceTotals,
   normalizeFinishes,
+  partColor,
   type ColumnFinish,
 } from '@/modules/finishes'
 import { FaceTags } from '@/modules/faceTags'
 import { stickyProps } from '@/modules/sticky'
-import { areaBetween, clipBox, layoutBands, lengthAt, TRIMS, type WallBand } from '@/geometry/wallBands'
+import { areaBetween, clipBox, clipLayout, finishLimits, layoutBands, lengthAt, TRIMS, type WallBand } from '@/geometry/wallBands'
 import { activeWallTypeProps } from '@/modules/wall/wallTypes'
 
 export const WALL_MATERIALS = [
@@ -122,22 +124,44 @@ export const drawnThickness = (layers: string[]) =>
 /** How far the piece between bands stands out from the block: just past the thicker neighbour. */
 export const trimDepth = (bands: { layers: string[] }[]) => Math.max(0, ...bands.map((b) => drawnThickness(b.layers))) + 0.004
 
+/** Bands and pieces of a face where they really go: only the heights that are finished. */
+export function wallLayout(el: ElementRecord, face: string) {
+  const { height } = getWallProps(el)
+  return clipLayout(layoutBands(wallBands(el, face), height), ...finishLimits(el.props.finishRange, face, height))
+}
+
 /** What each face takes: finish areas per band and metres of each separating piece. */
 export function wallFaceMeasures(el: ElementRecord, elements: ElementRecord[]) {
   const w = getWallProps(el)
   const length = wallLength(w.start, w.end)
   const spans = wallOpeningSpans(el, elements)
   return WALL_FACES.map((f) => {
-    const all = wallBands(el, f.id)
-    const layout = layoutBands(all, w.height)
+    const layout = wallLayout(el, f.id)
     // A single finish keeps the wall's own net area (what the panel shows).
-    const single = all.length === 1
+    const single = layout.bands.length === 1 && layout.bands[0].y1 - layout.bands[0].y0 > w.height - 1e-6
     return {
       face: f,
       bands: layout.bands.map((b) => ({ ...b, area: single ? wallNetArea(el, elements) : areaBetween(length, b.y0, b.y1, spans) })),
       trims: layout.trims.map((t) => ({ ...t, length: lengthAt(length, (t.y0 + t.y1) / 2, spans) })),
     }
   })
+}
+
+const TRIM = 'separacao'
+
+/** The masonry and, on each face, its layers and the piece between bands. */
+export function wallParts(el: ElementRecord): ElementPart[] {
+  const material = WALL_MATERIALS.find((m) => m.value === el.props.material)?.label ?? 'Bloco cerâmico'
+  return [
+    { id: BASE, label: `Parede (${material.toLowerCase()})`, body: true },
+    ...WALL_FACES.flatMap((f) => {
+      const bands = wallBands(el, f.id)
+      return [
+        ...COLUMN_FINISHES.filter((l) => bands.some((b) => b.layers.includes(l.id))).map((l) => ({ id: `${f.id}:${l.id}`, label: `${f.label}: ${l.label.toLowerCase()}` })),
+        ...(bands.slice(0, -1).some((b) => b.trim) ? [{ id: `${f.id}:${TRIM}`, label: `${f.label}: peça entre as faixas` }] : []),
+      ]
+    }),
+  ]
 }
 
 /** Look of the wall: the block it is made of. */
@@ -159,8 +183,8 @@ function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
   }, [element, elements, length, height])
 
   const layouts = useMemo(
-    () => ({ a: layoutBands(wallBands(element, 'a'), height), b: layoutBands(wallBands(element, 'b'), height) }),
-    [element, height],
+    () => ({ a: wallLayout(element, 'a'), b: wallLayout(element, 'b') }),
+    [element],
   )
 
   if (length < 0.01) return null
@@ -202,7 +226,7 @@ function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
               <FinishSlab
                 key={`${i}-${face.id}-${band.index}-${s.layer.id}`}
                 layer={s.layer}
-                color={highlight ?? finishColor(s.layer, band.color)}
+                color={partColor(element, `${face.id}:${s.layer.id}`, highlight ?? finishColor(s.layer, band.color))}
                 position={s.position}
                 size={s.size}
                 ghost={ghost}
@@ -223,7 +247,7 @@ function WallMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
               <TrimSlab
                 key={`${i}-${face.id}-t${k}`}
                 kind={t.kind}
-                color={highlight ?? t.color}
+                color={partColor(element, `${face.id}:${TRIM}`, highlight ?? t.color)}
                 position={[face.sign * (thickness / 2 + depth / 2), (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2]}
                 size={[depth, p.y1 - p.y0, p.z1 - p.z0]}
                 ghost={ghost}
@@ -331,15 +355,17 @@ export const wallModule: ElementModule = {
     const services = finishServiceTotals(
       faces.flatMap(({ face, bands }) =>
         bands.map((b) => ({
-          label: bands.length > 1 ? `${face.label.toLowerCase()} de ${fmt(b.y0)} a ${fmt(b.y1)} m` : face.label.toLowerCase(),
+          label: bands.length > 1 || b.y0 > 0 || b.y1 < w.height - 1e-6 ? `${face.label.toLowerCase()} de ${fmt(b.y0)} a ${fmt(b.y1)} m` : face.label.toLowerCase(),
           area: b.area,
           layers: normalizeFinishes(b.layers),
+          done: (layer: ColumnFinish) => isExisting(el, `${face.id}:${layer}`),
         })),
       ),
       DRY.includes(w.material),
     )
     const trims = new Map<string, { qty: number; what: string; parts: string[] }>()
     for (const { face, trims: list } of faces) {
+      if (isExisting(el, `${face.id}:${TRIM}`)) continue
       for (const t of list) {
         const { code, label } = TRIMS[t.kind]
         const cur = trims.get(code) ?? { qty: 0, what: label.toLowerCase(), parts: [] }
@@ -350,7 +376,7 @@ export const wallModule: ElementModule = {
     }
 
     return compactLines([
-      primaryLine(lineFromCatalog(ctx.catalog, materialCode, netArea, 'parede', el.id, el.type)),
+      isExisting(el, BASE) ? null : primaryLine(lineFromCatalog(ctx.catalog, materialCode, netArea, 'parede', el.id, el.type)),
       ...services.map((svc) =>
         because(
           lineFromCatalog(ctx.catalog, svc.code, svc.qty, 'parede', el.id, el.type),
@@ -365,6 +391,7 @@ export const wallModule: ElementModule = {
       ),
     ])
   },
+  parts: wallParts,
   stickyProps: ['height', 'thickness', 'material', 'finishes', 'finishColor', 'color'],
   adjustProps: (el, patch) => {
     // Edited by hand: it is no longer the saved wall, so changes to that one leave it alone.

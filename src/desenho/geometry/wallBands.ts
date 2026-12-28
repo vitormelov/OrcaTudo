@@ -106,3 +106,24 @@ export function removeBand(bands: WallBand[], index: number): WallBand[] {
   next[last] = { ...next[last], top: null, trim: null }
   return next
 }
+
+/** From where to where the finish goes, from the foot of the piece (m); null = to the top. */
+export interface FinishRange {
+  from?: number
+  to?: number | null
+}
+
+/** The heights finished on one face ('a', 'b'; 'all' for a column). */
+export function finishLimits(ranges: unknown, face: string, height: number): [number, number] {
+  const r = (ranges as Record<string, FinishRange> | undefined)?.[face]
+  const y0 = Math.min(height, Math.max(0, Number(r?.from ?? 0)))
+  const y1 = r?.to == null ? height : Math.min(height, Math.max(y0, Number(r.to)))
+  return [y0, y1]
+}
+
+/** Cuts what is outside the finished heights. */
+export function clipLayout(layout: { bands: BandSpan[]; trims: TrimSpan[] }, y0: number, y1: number) {
+  const cut = <T extends { y0: number; y1: number }>(list: T[]) =>
+    list.map((s) => ({ ...s, y0: Math.max(s.y0, y0), y1: Math.min(s.y1, y1) })).filter((s) => s.y1 - s.y0 > 1e-6)
+  return { bands: cut(layout.bands), trims: cut(layout.trims) }
+}

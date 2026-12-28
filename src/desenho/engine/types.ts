@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { ElementPart } from '@/engine/existing'
 import type {
   CostItem,
   PackageId,
@@ -123,6 +124,8 @@ export interface ElementModule {
   validate?: (element: ElementRecord) => string | null
   geometry: (element: ElementRecord) => ElementGeometry
   quantify: (element: ElementRecord, ctx: QuantifyContext) => QuantityLineItem[]
+  /** Pieces that can be marked one by one as already there; without it, all or nothing */
+  parts?: (element: ElementRecord) => ElementPart[]
   propertiesSchema: PropertyField[]
   /**
    * Adjust a props edit before it is applied (e.g. switching a slab to nervurada

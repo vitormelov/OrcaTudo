@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { ElementRecord } from '@/types'
+import { BASE, EXISTING_COLOR, isExisting, type ElementPart } from '@/engine/existing'
 import { ghostMaterial, materialKey, SelectionEdges } from '@/modules/shared'
 import { triplanar } from '@/modules/appearance'
 import type { TrimKind } from '@/geometry/wallBands'
@@ -192,11 +193,24 @@ export function facesWithOwnLayers(el: ElementRecord): string[] {
   return ff ? Object.keys(ff).filter((k) => ff[k] !== undefined) : []
 }
 
+/** Color of a finish: gray when it is already there. */
+export const partColor = (el: ElementRecord, part: string, color: string) => (isExisting(el, part) ? EXISTING_COLOR : color)
+
+/** Parts of a piece finished the same way all around: itself and each layer. */
+export function pieceParts(label: string, faces: { layers: ColumnFinish[] }[]): ElementPart[] {
+  return [
+    { id: BASE, label, body: true },
+    ...COLUMN_FINISHES.filter((f) => faces.some((x) => x.layers.includes(f.id))).map((f) => ({ id: f.id as string, label: f.label })),
+  ]
+}
+
 export interface FaceFinish {
   /** e.g. "face 1" */
   label: string
   area: number
   layers: ColumnFinish[]
+  /** Layers already there: they count as the base of the others, not in the budget */
+  done?: (layer: ColumnFinish) => boolean
 }
 
 /**
@@ -208,7 +222,7 @@ export function finishServiceTotals(faces: FaceFinish[], smoothBase = false) {
   for (const face of faces) {
     if (face.area <= 0) continue
     for (const layer of COLUMN_FINISHES) {
-      if (!face.layers.includes(layer.id)) continue
+      if (!face.layers.includes(layer.id) || face.done?.(layer.id)) continue
       for (const svc of FINISH_SERVICES[layer.id](face.layers, smoothBase)) {
         const what = svc.what === layer.label.toLowerCase() ? svc.what : `${layer.label.toLowerCase()} (${svc.what})`
         const cur = acc.get(svc.code) ?? { code: svc.code, qty: 0, what, parts: [] }

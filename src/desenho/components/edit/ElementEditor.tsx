@@ -5,7 +5,7 @@ import { useElementEditor } from '@/components/edit/elementEditorStore'
 import { PropertyInput } from '@/components/ui/PropertyInput'
 import { TextField } from '@/components/ui/fields'
 import { registry } from '@/engine/registry'
-import { getByHost, getRelated } from '@/engine/quantify'
+import { getByHost, getRelated, quantifyElement } from '@/engine/quantify'
 import { rememberProps } from '@/modules/sticky'
 import { pricingFor, useEditorStore } from '@/store/editorStore'
 import type { ElementRecord } from '@/types'
@@ -44,7 +44,7 @@ function Dialog({ element }: { element: ElementRecord }) {
   const costs = useMemo(() => {
     const lines = (el: ElementRecord, all: ElementRecord[]) => {
       try {
-        return mod.quantify(el, { elements: all, catalog, levels, getRelated: (i) => getRelated(all, i), getByHost: (i) => getByHost(all, i) })
+        return quantifyElement(mod, el, { elements: all, catalog, levels, getRelated: (i) => getRelated(all, i), getByHost: (i) => getByHost(all, i) })
       } catch {
         return []
       }

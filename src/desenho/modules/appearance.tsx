@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { EXISTING_COLOR, structureExists } from '@/engine/existing'
 import type { ElementRecord } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { ghostMaterial, materialKey } from '@/modules/shared'
@@ -371,12 +372,13 @@ export function SurfaceMaterial({
   side?: THREE.Side
 }) {
   const mode = useEditorStore((s) => s.appearance)
-  const colored = !real && showsColor(element, mode)
+  const there = !real && !!element && structureExists(element)
+  const colored = there || (!real && showsColor(element, mode))
   if (colored) {
     return (
       <meshStandardMaterial
         key={`${materialKey(ghost)}-cor`}
-        color={color}
+        color={there ? EXISTING_COLOR : color}
         roughness={roughness}
         metalness={0}
         side={side}

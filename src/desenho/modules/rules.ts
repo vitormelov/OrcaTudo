@@ -7,6 +7,7 @@
  * (pass the element to `line`) also show up in that element's Custo tab.
  */
 import { registry } from '@/engine/registry'
+import { structureExists } from '@/engine/existing'
 import { because, lineFromCatalog } from '@/engine/quantify'
 import type { BudgetRule, ModelCheck, QuantifyContext } from '@/engine/types'
 import type { ElementRecord, Level, ModelAlert, QuantityLineItem, Vec2 } from '@/types'
@@ -45,6 +46,11 @@ function ofType(ctx: QuantifyContext, type: string) {
   return ctx.elements.filter((e) => e.type === type)
 }
 
+/** The ones to be built: what is already there asks for no service. */
+function toBuild(ctx: QuantifyContext, type: string) {
+  return ofType(ctx, type).filter((e) => !structureExists(e))
+}
+
 function line(
   ctx: QuantifyContext,
   code: string,
@@ -64,7 +70,7 @@ function slabOnSoil(el: ElementRecord, ctx: QuantifyContext) {
 
 /** Footprint of the building on the ground: drawn floors, or the box around foundations/walls. */
 function groundFootprint(ctx: QuantifyContext): number {
-  const ground = ctx.elements.filter((e) => isOnGround(e, ctx))
+  const ground = ctx.elements.filter((e) => isOnGround(e, ctx) && !structureExists(e))
   const floors = ground.filter((e) => e.type === 'floor')
   if (floors.length > 0) return floors.reduce((a, e) => a + polygonArea(getFloorProps(e).vertices), 0)
   const pts: Vec2[] = []
@@ -87,7 +93,7 @@ const limpezaTerreno: BudgetRule = {
   trigger: 'Aparece quando você delimita o terreno (dá para desligar no próprio terreno).',
   pkg: 'terreno',
   apply: (ctx) =>
-    ofType(ctx, 'site').flatMap((s) => {
+    toBuild(ctx, 'site').flatMap((s) => {
       const m = siteMeasures(s, ctx.elements)
       return m.limpezaMecanica ? line(ctx, '01.001.001', m.area, 'preliminares', `${f(m.area)} m² de terreno a limpar com trator`, s) : []
     }),
@@ -100,7 +106,7 @@ const raspagemTerreno: BudgetRule = {
   trigger: 'Aparece quando você marca "Raspagem e limpeza manual" no terreno.',
   pkg: 'terreno',
   apply: (ctx) =>
-    ofType(ctx, 'site').flatMap((s) => {
+    toBuild(ctx, 'site').flatMap((s) => {
       const m = siteMeasures(s, ctx.elements)
       return m.raspagem ? line(ctx, '01.001.002', m.area, 'preliminares', `${f(m.area)} m² de terreno a raspar e limpar`, s) : []
     }),
@@ -113,7 +119,7 @@ const placaObra: BudgetRule = {
   trigger: 'Aparece quando você delimita o terreno.',
   pkg: 'terreno',
   apply: (ctx) => {
-    const site = ofType(ctx, 'site')[0]
+    const site = toBuild(ctx, 'site')[0]
     return site ? line(ctx, '01.003.001', 6, 'preliminares', 'placa de 2,0 × 3,0 m na frente do lote', site) : []
   },
 }
@@ -125,7 +131,7 @@ const ligacoesProvisorias: BudgetRule = {
   trigger: 'Aparece quando você delimita o terreno.',
   pkg: 'terreno',
   apply: (ctx) => {
-    const site = ofType(ctx, 'site')[0]
+    const site = toBuild(ctx, 'site')[0]
     if (!site) return []
     return [
       ...line(ctx, '01.004.001', 1, 'preliminares', 'padrão de entrada provisório para betoneira e ferramentas', site),
@@ -142,7 +148,7 @@ const locacaoObra: BudgetRule = {
   pkg: 'terreno',
   apply: (ctx) => {
     // A gabarito drawn in the Canteiro wins over the estimate from the building's footprint.
-    const drawn = ofType(ctx, 'locacao')
+    const drawn = toBuild(ctx, 'locacao')
     if (drawn.length > 0) {
       return drawn.flatMap((l) => {
         const a = getLocacaoProps(l).area
@@ -165,7 +171,7 @@ const escavacaoFundacoes: BudgetRule = {
   trigger: 'Aparece quando você desenha sapatas.',
   pkg: 'estrutural',
   apply: (ctx) =>
-    ofType(ctx, 'footing').flatMap((el) => {
+    toBuild(ctx, 'footing').flatMap((el) => {
       const m = footingMeasures(el, ctx.elements)
       return [
         ...line(
@@ -190,11 +196,11 @@ const botaFora: BudgetRule = {
   pkg: 'estrutural',
   apply: (ctx) => {
     let leftover = 0
-    for (const el of ofType(ctx, 'footing')) {
+    for (const el of toBuild(ctx, 'footing')) {
       const m = footingMeasures(el, ctx.elements)
       leftover += Math.max(0, m.excavation - m.backfill)
     }
-    const pileSoil = ofType(ctx, 'pile').reduce((a, el) => a + pileMeasures(el).spoil, 0)
+    const pileSoil = toBuild(ctx, 'pile').reduce((a, el) => a + pileMeasures(el).spoil, 0)
     const volume = (leftover + pileSoil) * SWELL
     const parts = [`${f(leftover)} m³ das cavas`]
     if (pileSoil > 0) parts.push(`${f(pileSoil)} m³ das estacas`)
@@ -209,7 +215,7 @@ const mobilizacaoEstacas: BudgetRule = {
   trigger: 'Aparece quando você coloca estacas hélice contínua.',
   pkg: 'estrutural',
   apply: (ctx) => {
-    const piles = ofType(ctx, 'pile')
+    const piles = toBuild(ctx, 'pile')
     if (piles.length === 0) return []
     const blocks = new Set(piles.map((p) => p.relations.hostId)).size
     return line(
@@ -231,7 +237,7 @@ const escoramentoLajes: BudgetRule = {
   trigger: 'Aparece quando há laje de teto ou laje de piso em pavimento superior.',
   pkg: 'estrutural',
   apply: (ctx) =>
-    ofType(ctx, 'slab')
+    toBuild(ctx, 'slab')
       .filter((el) => !slabOnSoil(el, ctx))
       .flatMap((el) => {
         const m = slabMeasures(el)
@@ -246,7 +252,7 @@ const baseLajeSolo: BudgetRule = {
   trigger: 'Aparece quando há laje de piso no térreo.',
   pkg: 'estrutural',
   apply: (ctx) =>
-    ofType(ctx, 'slab')
+    toBuild(ctx, 'slab')
       .filter((el) => slabOnSoil(el, ctx))
       .flatMap((el) => {
         const { area } = slabMeasures(el)
@@ -268,7 +274,7 @@ const vergas: BudgetRule = {
   pkg: 'arquitetura',
   apply: (ctx) =>
     ctx.elements
-      .filter((e) => e.type === 'door' || e.type === 'window')
+      .filter((e) => (e.type === 'door' || e.type === 'window') && !structureExists(e))
       .flatMap((el) => {
         const { width } = getOpeningProps(el)
         const each = width + 2 * LINTEL_BEARING
@@ -293,7 +299,7 @@ const peitoris: BudgetRule = {
   trigger: 'Aparece quando você coloca janelas.',
   pkg: 'arquitetura',
   apply: (ctx) =>
-    ofType(ctx, 'window').flatMap((el) => {
+    toBuild(ctx, 'window').flatMap((el) => {
       const { width } = getOpeningProps(el)
       return line(ctx, '07.020.001', width, 'janela', `peitoril de ${f(width)} m sob a janela`, el)
     }),
@@ -318,7 +324,7 @@ export const RULES: BudgetRule[] = [
 
 const columnsWithoutFooting: ModelCheck = (ctx) => {
   const footings = ofType(ctx, 'footing').filter((e) => isOnGround(e, ctx))
-  return ofType(ctx, 'column')
+  return toBuild(ctx, 'column')
     .filter((c) => isOnGround(c, ctx))
     .filter((c) => {
       const p = getColumnProps(c).position
@@ -337,7 +343,7 @@ const columnsWithoutFooting: ModelCheck = (ctx) => {
 
 const footingsWithoutColumn: ModelCheck = (ctx) => {
   const columns = ofType(ctx, 'column').filter((e) => isOnGround(e, ctx))
-  return ofType(ctx, 'footing')
+  return toBuild(ctx, 'footing')
     .filter(
       (ft) =>
         !columns.some(
@@ -354,7 +360,7 @@ const footingsWithoutColumn: ModelCheck = (ctx) => {
 }
 
 const slabsWithoutSupport: ModelCheck = (ctx) =>
-  ofType(ctx, 'slab')
+  toBuild(ctx, 'slab')
     .filter((s) => !slabOnSoil(s, ctx))
     .filter((s) => !ctx.elements.some((e) => (e.type === 'column' || e.type === 'wall') && e.placement.levelId === s.placement.levelId))
     .map((s) => ({
@@ -366,7 +372,7 @@ const slabsWithoutSupport: ModelCheck = (ctx) =>
     }))
 
 const missingSite: ModelCheck = (ctx) => {
-  const built = ctx.elements.some((e) => registry.get(e.type)?.package !== 'terreno')
+  const built = ctx.elements.some((e) => registry.get(e.type)?.package !== 'terreno' && !structureExists(e))
   if (!built || ofType(ctx, 'site').length > 0) return []
   return [
     {
@@ -379,7 +385,7 @@ const missingSite: ModelCheck = (ctx) => {
 }
 
 const missingFoundations: ModelCheck = (ctx) => {
-  const groundBuilt = ctx.elements.some((e) => (e.type === 'wall' || e.type === 'column') && isOnGround(e, ctx))
+  const groundBuilt = ctx.elements.some((e) => (e.type === 'wall' || e.type === 'column') && isOnGround(e, ctx) && !structureExists(e))
   if (!groundBuilt || ofType(ctx, 'footing').length > 0) return []
   return [
     {

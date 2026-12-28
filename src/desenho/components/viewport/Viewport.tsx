@@ -3,6 +3,7 @@ import { rememberAll } from '@/modules/sticky'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, events as createPointerEvents, useFrame, useThree, type RootState, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
+import { EXISTING_COLOR, fullyExisting } from '@/engine/existing'
 import { registry } from '@/engine/registry'
 import { snapToScene, snapWorldToGrid } from '@/engine/snap'
 import { useEditorStore } from '@/store/editorStore'
@@ -563,7 +564,7 @@ function SceneContent() {
       return (
         <Render
           key={el.id}
-          element={el}
+          element={shownAs(el)}
           selected={selectedIds.includes(el.id)}
           ghost={ghost}
           onSelect={onElementSelect}
@@ -1017,6 +1018,15 @@ function CopyDimension({ from, to }: { from: Vec2; to: Vec2 }) {
       </Html>
     </group>
   )
+}
+
+const grayed = new WeakMap<ElementRecord, ElementRecord>()
+/** What is all there already shows in gray (walls, columns… paint each part themselves). */
+function shownAs(el: ElementRecord): ElementRecord {
+  if (!fullyExisting(el) || !('color' in el.props)) return el
+  let g = grayed.get(el)
+  if (!g) grayed.set(el, (g = { ...el, props: { ...el.props, color: EXISTING_COLOR } }))
+  return g
 }
 
 function PreviewElements({ list }: { list: ElementRecord[] }) {

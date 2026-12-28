@@ -1,3 +1,4 @@
+import { BASE, isExisting } from '@/engine/existing'
 import { memo } from 'react'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog } from '@/engine/quantify'
@@ -16,6 +17,8 @@ import {
   FinishSlab,
   finishColor,
   finishServiceTotals,
+  partColor,
+  pieceParts,
   normalizeFinishes,
 } from '@/modules/finishes'
 import { FaceTags } from '@/modules/faceTags'
@@ -124,7 +127,7 @@ function BeamMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
         <FinishSlab
           key={s.key}
           layer={s.layer}
-          color={highlight ?? finishColor(s.layer, coat)}
+          color={partColor(element, s.layer.id, highlight ?? finishColor(s.layer, coat))}
           position={s.position}
           size={s.size}
           ghost={ghost}
@@ -179,8 +182,8 @@ export const beamModule: ElementModule = {
     const m = beamMeasures(el)
     const f = (n: number) => n.toFixed(2).replace('.', ',')
     return compactLines([
-      ...reinforcedConcreteLines(ctx, el, 'viga', m.concrete, { code: CODES.formFrame, area: m.form }, m.steelRate),
-      ...finishServiceTotals(m.faces).map((svc) =>
+      ...(isExisting(el, BASE) ? [] : reinforcedConcreteLines(ctx, el, 'viga', m.concrete, { code: CODES.formFrame, area: m.form }, m.steelRate)),
+      ...finishServiceTotals(m.faces.map((x) => ({ ...x, done: (l) => isExisting(el, l) }))).map((svc) =>
         because(
           lineFromCatalog(ctx.catalog, svc.code, svc.qty, 'viga', el.id, el.type),
           `${svc.what}: ${f(svc.qty)} m² (${svc.parts.join(' + ')})`,
@@ -188,6 +191,7 @@ export const beamModule: ElementModule = {
       ),
     ])
   },
+  parts: (el) => pieceParts('Viga (concreto, forma e aço)', beamMeasures(el).faces),
   propertiesSchema: [
     lookField,
     { key: 'width', label: 'Largura b', type: 'number', unit: 'm', min: 0.12, max: 0.6, step: 0.01 },

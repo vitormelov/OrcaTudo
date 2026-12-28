@@ -1,3 +1,4 @@
+import { quantifyElement } from '@/engine/quantify'
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { DEFAULT_FINISH_COLOR, COLORED_FINISHES, normalizeFinishes } from '@/modules/finishes'
@@ -50,16 +51,16 @@ function startingWall(target: BuilderTarget): WallType {
 }
 
 /** Services and cost of one metre of this wall, priced like the drawing. */
-function useWallCost(wall: WallType) {
+function useWallCost(wall: WallType, existing: unknown) {
   const budget = useEditorStore((s) => s.budget)
   const catalogo = useCatalogoEmpresa((s) => s.idx)
   return useMemo(() => {
     const el: ElementRecord = {
-      ...wallModule.create({ props: { ...wallTypeProps(wall), start: [0, 0], end: [1, 0] } }),
+      ...wallModule.create({ props: { ...wallTypeProps(wall), existing, start: [0, 0], end: [1, 0] } }),
       id: 'montador',
       meta: { createdAt: 0, updatedAt: 0 },
     }
-    const lines = wallModule.quantify(el, {
+    const lines = quantifyElement(wallModule, el, {
       elements: [el],
       catalog: pricingFor(budget).items,
       levels: [],
@@ -69,7 +70,7 @@ function useWallCost(wall: WallType) {
     return { lines, total: lines.reduce((s, l) => s + l.subtotal, 0) }
     // `catalogo`: prices change when the company's catalog arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wall, budget, catalogo])
+  }, [wall, existing, budget, catalogo])
 }
 
 function Builder({ target }: { target: BuilderTarget }) {
@@ -83,7 +84,7 @@ function Builder({ target }: { target: BuilderTarget }) {
   const elements = useEditorStore((s) => s.elements)
   const typeCount = useWallTypes((s) => s.types.length)
   const drawn = target.kind === 'type' ? wallsOfType(elements, target.id).length : 0
-  const cost = useWallCost(wall)
+  const cost = useWallCost(wall, target.kind === 'wall' ? elements.find((e) => e.id === target.id)?.props.existing : undefined)
 
   const patch = (p: Partial<WallType>) => setWall((w) => ({ ...w, ...p }))
   const setBands = (next: (bands: WallBand[]) => WallBand[]) =>

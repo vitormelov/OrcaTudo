@@ -1,5 +1,6 @@
 import { registry } from '@/engine/registry'
-import type { QuantifyContext } from '@/engine/types'
+import { fullyExisting, structureExists } from '@/engine/existing'
+import type { ElementModule, QuantifyContext } from '@/engine/types'
 import type {
   CostItem,
   ElementRecord,
@@ -18,6 +19,11 @@ export function getRelated(elements: ElementRecord[], elementId: string): Elemen
 
 export function getByHost(elements: ElementRecord[], hostId: string): ElementRecord[] {
   return elements.filter((el) => el.relations.hostId === hostId)
+}
+
+/** Services of one element; nothing when it is all there already. */
+export function quantifyElement(mod: ElementModule, el: ElementRecord, ctx: QuantifyContext): QuantityLineItem[] {
+  return fullyExisting(el) ? [] : mod.quantify(el, ctx)
 }
 
 export function quantifyAll(
@@ -41,7 +47,7 @@ export function quantifyAll(
     const mod = registry.get(element.type)
     if (!mod) continue
     try {
-      const items = mod.quantify(element, ctx)
+      const items = quantifyElement(mod, element, ctx)
       lineItems.push(...items)
     } catch (err) {
       console.warn(`[quantify] Failed for ${element.id}`, err)
@@ -88,8 +94,8 @@ export function quantifyAll(
   const skirtingLength = sumCategory(lineItems, 'rodapé', 'm')
   const directTotal = round2(lineItems.reduce((acc, item) => acc + item.subtotal, 0))
   const bdiValue = round2(directTotal * (Math.max(0, bdiPercent) / 100))
-  const doorsCount = elements.filter((e) => e.type === 'door').length
-  const windowsCount = elements.filter((e) => e.type === 'window').length
+  const doorsCount = elements.filter((e) => e.type === 'door' && !structureExists(e)).length
+  const windowsCount = elements.filter((e) => e.type === 'window' && !structureExists(e)).length
 
   return {
     floorsArea,

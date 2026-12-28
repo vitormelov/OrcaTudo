@@ -1,3 +1,4 @@
+import { BASE, isExisting } from '@/engine/existing'
 import { memo } from 'react'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
@@ -82,13 +83,17 @@ export const ceilingModule: ElementModule = {
     const area = polygonArea(vertices)
     return compactLines(
       model === 'pvc'
-        ? [primaryLine(lineFromCatalog(ctx.catalog, '08.010.010', area, 'forro', el.id, el.type))]
+        ? [isExisting(el, BASE) ? null : primaryLine(lineFromCatalog(ctx.catalog, '08.010.010', area, 'forro', el.id, el.type))]
         : [
-            primaryLine(lineFromCatalog(ctx.catalog, '08.010.001', area, 'forro', el.id, el.type)),
-            lineFromCatalog(ctx.catalog, '09.001.010', area, 'forro', el.id, el.type),
+            isExisting(el, BASE) ? null : primaryLine(lineFromCatalog(ctx.catalog, '08.010.001', area, 'forro', el.id, el.type)),
+            isExisting(el, 'pintura') ? null : lineFromCatalog(ctx.catalog, '09.001.010', area, 'forro', el.id, el.type),
           ],
     )
   },
+  parts: (el) => [
+    { id: BASE, label: getCeilingProps(el).model === 'pvc' ? 'Forro de PVC' : 'Forro de gesso', body: true },
+    ...(getCeilingProps(el).model === 'pvc' ? [] : [{ id: 'pintura', label: 'Pintura' }]),
+  ],
   propertiesSchema: [
     {
       key: 'model',
@@ -99,7 +104,7 @@ export const ceilingModule: ElementModule = {
         { value: 'pvc', label: 'PVC em réguas' },
       ],
     },
-    { key: 'height', label: 'Altura acima do pavimento', type: 'number', unit: 'm', min: 2.2, max: 5, step: 0.05 },
+    { key: 'height', label: 'Altura acima do pavimento', type: 'number', unit: 'm', min: 2, max: 5, step: 0.05 },
     { key: 'thickness', label: 'Espessura', type: 'number', unit: 'm', min: 0.01, max: 0.1, step: 0.005 },
     { key: 'color', label: 'Cor', type: 'color' },
   ],

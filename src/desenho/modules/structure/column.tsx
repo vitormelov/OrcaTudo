@@ -1,3 +1,5 @@
+import { finishLimits } from '@/geometry/wallBands'
+import { BASE, isExisting } from '@/engine/existing'
 import { memo, useMemo } from 'react'
 import { FaceTags } from '@/modules/faceTags'
 import * as THREE from 'three'
@@ -22,6 +24,8 @@ import {
   FinishSlab,
   finishColor,
   finishServiceTotals,
+  partColor,
+  pieceParts,
   MIN_VISUAL_THICKNESS,
   normalizeFinishes,
   type ColumnFinish,
@@ -128,12 +132,15 @@ export function columnMeasures(el: ElementRecord, elements: ElementRecord[] = []
   const turned = c.rotation === '90'
   const sx = turned ? c.depth : c.width
   const sz = turned ? c.width : c.depth
+  // The finished stretch, as shares of the height (the shaft may be inclined).
+  const [y0, y1] = finishLimits(el.props.finishRange, 'all', c.height)
+  const finished = { length: (length * (y1 - y0)) / c.height, center: length * ((y0 + y1) / 2 / c.height - 0.5) }
   const faces = circular
-    ? [{ id: 'all', label: 'fuste', area: perimeter * length, layers: c.finishes }]
+    ? [{ id: 'all', label: 'fuste', area: perimeter * finished.length, layers: c.finishes }]
     : COLUMN_FACES.map((f) => ({
         id: f.id as string,
         label: f.label.toLowerCase(),
-        area: (f.axis === 'x' ? sz : sx) * length,
+        area: (f.axis === 'x' ? sz : sx) * finished.length,
         layers: faceLayers(el, f.id, c.finishes),
       }))
   const concrete = area * totalLength
@@ -154,6 +161,7 @@ export function columnMeasures(el: ElementRecord, elements: ElementRecord[] = []
     steel: concrete * c.steelRate,
     // Finishes only on the exposed shaft (the arranque is buried), face by face
     faces,
+    finished,
     finishArea: faces.reduce((sum, f) => sum + (f.layers.length ? f.area : 0), 0),
   }
 }
@@ -187,7 +195,8 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
 
   // Finish layers, face by face, inner to outer (a highlighted column shows its color).
   const highlight = showsColor(element, 'material') ? m.color : null
-  const slabs = m.circular
+  const bare = m.finished.length < 1e-4
+  const slabs = m.circular || bare
     ? []
     : COLUMN_FACES.flatMap((face) =>
         faceSlabs(
@@ -196,12 +205,12 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
           face.sign,
           (face.axis === 'x' ? (turned ? m.depth : m.width) : turned ? m.width : m.depth) / 2,
           face.axis === 'x' ? (turned ? m.width : m.depth) : turned ? m.depth : m.width,
-          m.length,
-          0,
+          m.finished.length,
+          m.finished.center,
         ).map((s, i, all) => ({ ...s, key: `${face.id}-${s.layer.id}`, outer: i === all.length - 1 })),
       )
   // Circular: shells all around.
-  const ring = m.circular ? COLUMN_FINISHES.filter((f) => m.finishes.includes(f.id)) : []
+  const ring = m.circular && !bare ? COLUMN_FINISHES.filter((f) => m.finishes.includes(f.id)) : []
   let grow = 0
   const rings = ring.map((layer) => {
     grow += Math.max(layer.thickness, MIN_VISUAL_THICKNESS)
@@ -221,7 +230,7 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
           <FinishSlab
             key={s.key}
             layer={s.layer}
-            color={highlight ?? finishColor(s.layer, m.finishColor)}
+            color={partColor(element, s.layer.id, highlight ?? finishColor(s.layer, m.finishColor))}
             position={s.position}
             size={s.size}
             ghost={ghost}
@@ -229,11 +238,11 @@ function ColumnMesh({ element, selected, ghost, onSelect }: ElementRenderProps) 
           />
         ))}
         {rings.map((s, i) => (
-          <mesh key={s.layer.id}>
-            <cylinderGeometry args={[s.r, s.r, m.length, 36]} />
+          <mesh key={s.layer.id} position={[0, m.finished.center, 0]}>
+            <cylinderGeometry args={[s.r, s.r, m.finished.length, 36]} />
             <meshStandardMaterial
               key={materialKey(ghost)}
-              color={highlight ?? finishColor(s.layer, m.finishColor)}
+              color={partColor(element, s.layer.id, highlight ?? finishColor(s.layer, m.finishColor))}
               roughness={s.layer.id === 'porcelanato' || s.layer.id === 'ceramica' ? 0.25 : 0.8}
               {...ghostMaterial(ghost)}
             />
@@ -306,7 +315,7 @@ export const columnModule: ElementModule = {
     const why = parts.join(' + ')
     const line = (code: string, qty: number, reason: string) =>
       because(lineFromCatalog(ctx.catalog, code, qty, 'pilar', el.id, el.type), reason)
-    const lines: (QuantityLineItem | null)[] = [
+    const lines: (QuantityLineItem | null)[] = isExisting(el, BASE) ? [] : [
       { ...line(CODES.concrete, m.concrete, why)!, primary: true },
       line(
         m.circular ? CODES.formTube : CODES.formFrame,
@@ -315,11 +324,12 @@ export const columnModule: ElementModule = {
       ),
       line(CODES.steel, m.steel, why),
     ]
-    for (const svc of finishServiceTotals(m.faces)) {
+    for (const svc of finishServiceTotals(m.faces.map((x) => ({ ...x, done: (l) => isExisting(el, l) })))) {
       lines.push(line(svc.code, svc.qty, `${svc.what}: ${f(svc.qty)} m² (${svc.parts.join(' + ')})`))
     }
     return compactLines(lines)
   },
+  parts: (el) => pieceParts('Pilar (concreto, forma e aço)', columnMeasures(el, []).faces),
   propertiesSchema: [
     lookField,
     {

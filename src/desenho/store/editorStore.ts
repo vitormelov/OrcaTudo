@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { rememberProps } from '@/modules/sticky'
 import { historyManager, type HistoryStep } from '@/engine/history'
 import { registry } from '@/engine/registry'
+import { onlyFinishes } from '@/engine/existing'
 import { persistenceBridge } from '@/engine/persistence'
 import { quantifyAll } from '@/engine/quantify'
 import { getByHost } from '@/engine/quantify'
@@ -121,7 +122,10 @@ export interface EditorState {
   setElements: (elements: ElementRecord[], pushHistory?: boolean) => void
   addElement: (element: NewElement) => string
   /** Adds several elements as a single undo step */
-  addElements: (elements: NewElement[]) => string[]
+  addElements: (elements: NewElement[], asIs?: boolean) => string[]
+  /** What is drawn from now on is already there (asIs: copies keep what they were) */
+  drawExisting: boolean
+  setDrawExisting: (on: boolean) => void
   updateElement: (id: string, patch: Partial<ElementRecord>) => void
   updateElementProps: (id: string, props: Record<string, unknown>) => void
   /** Live update while dragging — no undo entry; finish with commitPreview */
@@ -248,6 +252,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   footingPreset: { type: 'bloco', shape: 'retangular' },
   pileDefaults: { diameter: 0.4, length: 10, rebarLength: 6 },
 
+  drawExisting: false,
+  setDrawExisting: (on) => set({ drawExisting: on }),
+
   setPileDefaults: (defaults) => set({ pileDefaults: { ...get().pileDefaults, ...defaults } }),
 
   setBudgetTab: (tab) => set({ budgetTab: tab }),
@@ -284,6 +291,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       levels: structuredClone(levels),
       underlays: structuredClone(project.document.underlays ?? []),
       viewRanges: structuredClone(project.document.viewRanges ?? {}),
+      drawExisting: false,
       selectedUnderlayId: null,
       budget,
       // A new, empty project starts where the job starts: on the lot.
@@ -503,8 +511,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   addElement: (partial) => get().addElements([partial])[0],
 
-  addElements: (partials) => {
-    const { activeLevelId, levels } = get()
+  addElements: (partials, asIs) => {
+    const { activeLevelId, levels, drawExisting } = get()
+    /** The lot is always there: its services (limpeza…) are chosen in its own panel. */
+    const propsOf = (p: NewElement) => {
+      if (!drawExisting || asIs || p.props.existing || p.type === 'site') return p.props
+      const parts = registry.get(p.type)?.parts?.(p as ElementRecord) ?? []
+      return { ...p.props, existing: onlyFinishes(parts) }
+    }
     const created: ElementRecord[] = partials.map((partial) => {
       const levelId =
         (partial.placement?.levelId && partial.placement.levelId !== ''
@@ -518,7 +532,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         type: partial.type,
         name: partial.name,
         transform: partial.transform,
-        props: partial.props,
+        props: propsOf(partial),
         relations: partial.relations,
         placement: {
           levelId,

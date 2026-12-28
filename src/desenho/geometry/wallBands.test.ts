@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { areaBetween, clipBox, layoutBands, lengthAt, removeBand, splitBand, TRIMS, type WallBand } from './wallBands.ts'
+import { areaBetween, clipBox, layoutBands, lengthAt, removeBand, splitBand, TRIMS, type WallBand, clipLayout, finishLimits } from './wallBands.ts'
 
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`)
 const banheiro: WallBand[] = [
@@ -55,4 +55,18 @@ test('dividir e tirar faixas', () => {
   assert.deepEqual(removeBand(dois, 1).map((b) => b.top), [null])
   assert.deepEqual(removeBand(banheiro, 0).map((b) => b.layers[1]), ['textura'])
   assert.equal(removeBand(um, 0).length, 1)
+})
+
+test('revestimento só até o forro', () => {
+  const bands = [
+    { top: 1.5, layers: ['ceramica'], color: '#fff', trim: { kind: 'aluminio' as const, color: '#ccc' } },
+    { top: null, layers: ['pintura'], color: '#fff' },
+  ]
+  const [y0, y1] = finishLimits({ a: { from: 0.1, to: 2.1 } }, 'a', 2.5)
+  const cut = clipLayout(layoutBands(bands, 2.5), y0, y1)
+  assert.deepEqual(cut.bands.map((b) => [b.y0, b.y1]), [[0.1, 1.5], [1.512, 2.1]])
+  assert.equal(cut.trims.length, 1)
+  assert.deepEqual(finishLimits(undefined, 'b', 2.5), [0, 2.5])
+  assert.deepEqual(finishLimits({ b: { to: 9 } }, 'b', 2.5), [0, 2.5])
+  assert.equal(clipLayout(layoutBands(bands, 2.5), 0, 1).trims.length, 0)
 })

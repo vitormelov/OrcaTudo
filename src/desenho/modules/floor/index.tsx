@@ -1,3 +1,4 @@
+import { EXISTING_COLOR, isExisting } from '@/engine/existing'
 import { memo, useMemo } from 'react'
 import type { ElementModule, ElementRenderProps } from '@/engine/types'
 import { because, compactLines, lineFromCatalog, primaryLine } from '@/engine/quantify'
@@ -15,7 +16,7 @@ import { useElementBaseY } from '@/hooks/useElementBaseY'
 import { defaultPlacement } from '@/utils/levels'
 import { getWallProps, wallLength, wallOpeningSpans } from '@/geometry/wall'
 import { floorSides, sideSkirting } from '@/geometry/skirting'
-import { drawnThickness, WALL_FACES, wallBands } from '@/modules/wall'
+import { drawnThickness, WALL_FACES, wallLayout } from '@/modules/wall'
 import { stickyProps } from '@/modules/sticky'
 import { activeFloorTypeProps } from '@/modules/floor/floorTypes'
 import { LayerMaterial } from '@/modules/floor/LayerMaterial'
@@ -66,7 +67,7 @@ export function floorStack(el: ElementRecord) {
   return layers.map((id, i) => {
     const def = layerDef(id)!
     const h = Math.max(0.0005, def.thickness + (i === 0 ? extra : 0))
-    const out = { def, y, h, color: isFinish(id) ? color : def.color }
+    const out = { def, y, h, color: isExisting(el, id) ? EXISTING_COLOR : isFinish(id) ? color : def.color }
     y += h
     return out
   })
@@ -79,7 +80,7 @@ export function floorSidesOf(el: ElementRecord, elements: ElementRecord[]) {
     .map((w) => {
       const p = getWallProps(w)
       const length = wallLength(p.start, p.end)
-      const coat = Math.max(...WALL_FACES.map((f) => drawnThickness(wallBands(w, f.id)[0]?.layers ?? [])))
+      const coat = Math.max(...WALL_FACES.map((f) => drawnThickness(wallLayout(w, f.id).bands.find((b) => b.y0 < 0.05)?.layers ?? [])))
       return {
         start: p.start,
         end: p.end,
@@ -137,7 +138,7 @@ function FloorMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
                 rotation={[0, Math.atan2(-d[1], d[0]), 0]}
               >
                 <boxGeometry args={[p.to - p.from, skirting.height, skirting.thickness]} />
-                <meshStandardMaterial key={materialKey(ghost)} color={skirting.color} roughness={0.5} {...ghostMaterial(ghost)} />
+                <meshStandardMaterial key={materialKey(ghost)} color={isExisting(element, 'rodape') ? EXISTING_COLOR : skirting.color} roughness={0.5} {...ghostMaterial(ghost)} />
               </mesh>
             )
           }),
@@ -202,11 +203,12 @@ export const floorModule: ElementModule = {
     const fmt = (n: number) => n.toFixed(2).replace('.', ',')
     return compactLines([
       ...[...times].map(([id, n]) => {
+        if (isExisting(el, id)) return null
         const item = lineFromCatalog(ctx.catalog, layerDef(id)!.code, area * n, 'piso', el.id, el.type)
         const line = n > 1 ? because(item, `${n} camadas de ${fmt(area)} m²`) : item
         return id === main ? primaryLine(line) : line
       }),
-      skirting && meters > 0
+      skirting && meters > 0 && !isExisting(el, 'rodape')
         ? primaryLine(
             because(
               lineFromCatalog(ctx.catalog, skirting.code, meters, 'rodapé', el.id, el.type),
@@ -215,6 +217,13 @@ export const floorModule: ElementModule = {
           )
         : null,
     ])
+  },
+  parts: (el) => {
+    const { layers, skirting } = getFloorProps(el)
+    return [
+      ...[...new Set(layers)].map((id) => ({ id, label: layerDef(id)!.label, body: !isFinish(id) })),
+      ...(skirting ? [{ id: 'rodape', label: `Rodapé ${skirting.label.toLowerCase()}` }] : []),
+    ]
   },
   stickyProps: ['layers', 'color', 'skirting'],
   adjustProps: (el, patch) =>
