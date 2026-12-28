@@ -23,7 +23,7 @@ export function CalibrateDialog() {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onClick={cancel}>
+    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/30" onClick={cancel}>
       <form
         className="w-[320px] rounded-[var(--radius-lg)] bg-white p-4 shadow-[var(--shadow-md)]"
         onClick={(e) => e.stopPropagation()}

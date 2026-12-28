@@ -45,8 +45,8 @@ export function gridToWorld(grid: Vec2, y = 0): Vec3 {
   return [grid[0], y, grid[1]]
 }
 
-/** Like Revit's snaps: endpoint (corner), midpoint, center, nearest (on an edge), or free. */
-export type SnapKind = 'grid' | 'endpoint' | 'midpoint' | 'center' | 'nearest'
+/** Like Revit's snaps: endpoint (corner), intersection, midpoint, center, nearest (on an edge), or free. */
+export type SnapKind = 'grid' | 'endpoint' | 'intersection' | 'midpoint' | 'center' | 'nearest'
 
 export interface SceneSnap {
   point: Vec2
@@ -72,7 +72,7 @@ export type ExtraSnap = (cursor: Vec2, radius: number) => { point: Vec2; kind: S
 
 const SNAP_PIXELS = 14
 /** Revit order: an endpoint wins over a midpoint, which wins over a center. */
-const PENALTY: Record<string, number> = { endpoint: 0, midpoint: 3, center: 4 }
+const PENALTY: Record<string, number> = { endpoint: 0, intersection: 1, midpoint: 3, center: 4 }
 
 /**
  * Snap to the nearest reference under the cursor, measured on screen (so a column's top

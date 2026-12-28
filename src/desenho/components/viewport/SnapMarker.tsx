@@ -17,6 +17,7 @@ const circle = (r: number, n = 24): P[] =>
 /** Revit-like snap glyphs, in pixels (the group is scaled so 1 unit = 1 pixel on screen). */
 const GLYPH: Record<string, P[][]> = {
   endpoint: [at([[-6, -6], [6, -6], [6, 6], [-6, 6], [-6, -6]])],
+  intersection: [at([[-6, -6], [6, 6]]), at([[-6, 6], [6, -6]])],
   midpoint: [at([[0, -7], [7, 5], [-7, 5], [0, -7]])],
   center: [circle(6.5)],
   nearest: [at([[-6, -6], [6, 6]]), at([[-6, 6], [6, -6]]), at([[-6, -6], [6, -6]]), at([[-6, 6], [6, 6]])],

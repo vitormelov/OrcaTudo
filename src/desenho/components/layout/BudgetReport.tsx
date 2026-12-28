@@ -25,7 +25,7 @@ export function BudgetReport({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-6 print:static print:block print:bg-white print:p-0"
+      className="fixed inset-0 z-[1100] flex items-start justify-center overflow-y-auto bg-black/40 p-6 print:static print:block print:bg-white print:p-0"
       onClick={onClose}
     >
       <div

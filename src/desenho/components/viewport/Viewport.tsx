@@ -1186,8 +1186,8 @@ function StatusBar() {
         return alignHint
       case 'underlay.calibrate':
         return underlayFirst
-          ? 'Agora clique na outra ponta da medida conhecida · Esc cancela'
-          : 'Calibrar escala: clique numa ponta de uma medida conhecida do PDF (ex.: uma cota)'
+          ? 'Agora clique na outra ponta da medida (encaixa nas linhas do PDF) · Esc cancela'
+          : 'Calibrar: clique numa ponta de uma cota do PDF (quanto maior, mais exato)'
       case 'underlay.move':
         return underlayFirst
           ? 'Agora clique onde esse ponto deve ficar (encaixa nos elementos) · Esc cancela'

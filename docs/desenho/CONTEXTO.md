@@ -131,6 +131,24 @@ Campos gravados no orçamento: `desenhoVinculos`, `desenhoPendencias`,
 No editor, `@` aponta para `src/desenho`. Ele cobre a tela com `z-[1050]`, então as
 janelas dele precisam de `z-[1100]`.
 
+## Base PDF (desenhar por cima da planta)
+
+O PDF entra como **linhas de verdade**, não como imagem, e em **tamanho real**: 1 m no
+PDF é 1 m no desenho. Tudo em `src/desenho/utils/pdf/`:
+
+| Arquivo | O que faz |
+|---|---|
+| `vectors.ts` | lê o PDF: linhas, curvas, tracejados, preenchimentos, letras (contornos) e recortes de vista. Marca as hachuras, que são desenhadas mas não dão encaixe |
+| `scale.ts` | descobre a escala, nesta ordem: gravada no arquivo (AutoCAD), medida pelas cotas do desenho, escrita na prancha. Sem pista, pede para clicar numa medida conhecida |
+| `snap.ts` | encaixe: ponta, cruzamento, meio, centro de círculo e ao longo da linha |
+| `objects.ts`, `page.ts`, `index.ts` | leitura do arquivo e da página |
+
+- As medidas ficam em **pontos de papel** (`inPoints`), sem arredondar: escala 1:N é
+  `N × 0,0254 / 72` metros por ponto.
+- Prancha "ajustada ao papel" diz 1:100 e mede, por exemplo, 1:97,5: vale a medida.
+- Só fotos e logotipos continuam como imagem. PDF escaneado não tem linhas: o site avisa.
+- As bases ficam no IndexedDB do navegador (`quantifica-underlays`), não no desenho.
+
 ## O que falta
 
 1. **Salvar o desenho no Firebase (prioridade).** Hoje ele fica só no navegador
@@ -142,5 +160,4 @@ janelas dele precisam de `z-[1100]`.
    estimadas. Falta a tabela da SINAPI (o site da Caixa não deixa baixar automaticamente).
 3. **Orçamento Galpão:** tem um aviso de pendência gravado sem querer num teste, em
    15/12/2026. Falta o usuário dizer se quer limpar.
-4. **Conferir janelas antigas do editor** (ex.: calibrar PDF), que usam `z-50` e
-   podem abrir atrás dele.
+

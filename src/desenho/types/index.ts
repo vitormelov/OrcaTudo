@@ -78,12 +78,17 @@ export interface Underlay {
   id: string
   name: string
   levelId: string
-  imageKey: string
-  /** Lines read from the PDF (vector, crisp at any zoom), stored like the image */
+  /** Picture part: photos and logos of a PDF, a scan, or an image file */
+  imageKey?: string
+  /** Lines, fills and letters read from the PDF (crisp at any zoom), stored like the image */
   vectorKey?: string
   /** Draw every line black instead of the PDF's colors */
   monochrome?: boolean
-  /** Image size in pixels */
+  /** Sizes are in points of paper (1/72 in), so metersPerPixel is exactly the drawing scale */
+  inPoints?: boolean
+  /** False: the cursor does not snap to its lines */
+  snap?: boolean
+  /** Image size in pixels (PDF: page size in points) */
   pixelWidth: number
   pixelHeight: number
   /** Real-world size of one pixel */

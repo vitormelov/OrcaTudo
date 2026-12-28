@@ -5,61 +5,90 @@ import { useEditorStore } from '@/store/editorStore'
 import { loadUnderlayImage, loadUnderlayVectors } from '@/services/underlayImages'
 import { useUnderlayTool } from '@/modules/underlay/tools'
 import type { Underlay } from '@/types'
+import { SEG, type PdfVectors } from '@/utils/pdf/vectors'
 
 const loader = new THREE.TextureLoader()
 
-type Vectors = { positions: Float32Array; colors: Uint8Array }
+/** Lines need a hair more light or dark than the fills to stay readable on the white view. */
+function lineColor(r: number, g: number, b: number, monochrome?: boolean): [number, number, number] {
+  if (monochrome) return [0.08, 0.08, 0.08]
+  // Very light lines (white in CAD) would vanish.
+  if (0.3 * r + 0.59 * g + 0.11 * b > 0.93) return [0.35, 0.35, 0.35]
+  return [r, g, b]
+}
 
-/** The PDF's own lines, drawn by the GPU: sharp at any zoom (like a linked PDF in Revit). */
-function UnderlayLines({ u, vectors }: { u: Underlay; vectors: Vectors }) {
-  const geometry = useMemo(() => {
-    const n = vectors.positions.length / 4
-    const w2 = u.pixelWidth / 2
-    const h2 = u.pixelHeight / 2
-    const m = u.metersPerPixel
+/** The PDF's own lines, fills and letters, drawn by the GPU: sharp at any zoom, like in Revit. */
+function UnderlayDrawing({ u, vectors }: { u: Underlay; vectors: PdfVectors }) {
+  // Kept in the page's units: changing the scale only changes the group.
+  const lines = useMemo(() => {
+    const p = vectors.positions
+    let n = 0
+    for (const k of vectors.kinds) if (k !== SEG.hidden) n++
     const pos = new Float32Array(n * 6)
-    const col = new Float32Array(n * 6)
-    for (let i = 0; i < n; i++) {
-      const p = vectors.positions
-      pos[i * 6] = (p[i * 4] - w2) * m
-      pos[i * 6 + 1] = 0.004
-      pos[i * 6 + 2] = (p[i * 4 + 1] - h2) * m
-      pos[i * 6 + 3] = (p[i * 4 + 2] - w2) * m
-      pos[i * 6 + 4] = 0.004
-      pos[i * 6 + 5] = (p[i * 4 + 3] - h2) * m
-      let r = vectors.colors[i * 3] / 255
-      let g = vectors.colors[i * 3 + 1] / 255
-      let b = vectors.colors[i * 3 + 2] / 255
-      // Black lines on request; very light lines (white in CAD) would vanish on the white view.
-      if (u.monochrome || 0.3 * r + 0.59 * g + 0.11 * b > 0.82) r = g = b = u.monochrome ? 0.08 : 0.35
-      for (const k of [0, 3]) {
-        col[i * 6 + k] = r
-        col[i * 6 + k + 1] = g
-        col[i * 6 + k + 2] = b
+    const col = new Uint8Array(n * 6)
+    let o = 0
+    for (let i = 0; i < vectors.kinds.length; i++) {
+      if (vectors.kinds[i] === SEG.hidden) continue
+      const c = lineColor(vectors.colors[i * 3] / 255, vectors.colors[i * 3 + 1] / 255, vectors.colors[i * 3 + 2] / 255, u.monochrome)
+      for (const e of [0, 1]) {
+        pos[o] = p[i * 4 + e * 2] - u.pixelWidth / 2
+        pos[o + 2] = p[i * 4 + e * 2 + 1] - u.pixelHeight / 2
+        for (let k = 0; k < 3; k++) col[o + k] = Math.round(c[k] * 255)
+        o += 3
       }
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true))
     return geo
-  }, [vectors, u.pixelWidth, u.pixelHeight, u.metersPerPixel, u.monochrome])
-  useEffect(() => () => geometry.dispose(), [geometry])
+  }, [vectors, u.pixelWidth, u.pixelHeight, u.monochrome])
 
+  const fills = useMemo(() => {
+    if (!vectors.fillIndex.length) return null
+    const n = vectors.fillPositions.length / 2
+    const pos = new Float32Array(n * 3)
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = vectors.fillPositions[i * 2] - u.pixelWidth / 2
+      pos[i * 3 + 2] = vectors.fillPositions[i * 2 + 1] - u.pixelHeight / 2
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(vectors.fillColors, 3, true))
+    geo.setIndex(new THREE.BufferAttribute(vectors.fillIndex, 1))
+    return geo
+  }, [vectors, u.pixelWidth, u.pixelHeight])
+
+  useEffect(() => () => lines.dispose(), [lines])
+  useEffect(() => () => fills?.dispose(), [fills])
+
+  const m = u.metersPerPixel
   return (
-    <lineSegments geometry={geometry} raycast={() => null} renderOrder={0}>
-      <lineBasicMaterial vertexColors transparent opacity={Math.min(1, u.opacity + 0.15)} depthWrite={false} toneMapped={false} />
-    </lineSegments>
+    <group scale={[m, 1, m]}>
+      {fills && (
+        <mesh geometry={fills} position={[0, 0.003, 0]} raycast={() => null} renderOrder={-1}>
+          <meshBasicMaterial vertexColors transparent opacity={u.opacity} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      <lineSegments geometry={lines} position={[0, 0.004, 0]} raycast={() => null} renderOrder={0}>
+        <lineBasicMaterial vertexColors transparent opacity={Math.min(1, u.opacity + 0.15)} depthWrite={false} toneMapped={false} />
+      </lineSegments>
+    </group>
   )
 }
 
 function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: boolean }) {
   const [texture, setTexture] = useState<THREE.Texture | null>(null)
   const [missing, setMissing] = useState(false)
-  const [vectors, setVectors] = useState<Vectors | null>(null)
+  const [vectors, setVectors] = useState<PdfVectors | null>(null)
 
   useEffect(() => {
     let alive = true
-    if (u.vectorKey) loadUnderlayVectors(u.vectorKey).then((v) => alive && setVectors(v))
+    if (u.vectorKey)
+      loadUnderlayVectors(u.vectorKey).then((v) => {
+        if (!alive) return
+        setVectors(v)
+        if (!v) setMissing(true)
+      })
     return () => {
       alive = false
     }
@@ -68,9 +97,10 @@ function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: b
   useEffect(() => {
     let alive = true
     let tex: THREE.Texture | null = null
+    if (!u.imageKey) return
     loadUnderlayImage(u.imageKey).then((url) => {
       if (!alive) return
-      if (!url) return setMissing(true)
+      if (!url) return u.vectorKey ? undefined : setMissing(true)
       loader.load(url, (t) => {
         if (!alive) return t.dispose()
         t.colorSpace = THREE.SRGBColorSpace
@@ -83,7 +113,7 @@ function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: b
       alive = false
       tex?.dispose()
     }
-  }, [u.imageKey])
+  }, [u.imageKey, u.vectorKey])
 
   const w = u.pixelWidth * u.metersPerPixel
   const h = u.pixelHeight * u.metersPerPixel
@@ -102,7 +132,7 @@ function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: b
         <meshBasicMaterial
           map={texture}
           color={texture ? '#ffffff' : missing ? '#fde2e2' : '#f1f1f1'}
-          visible={!!texture || !u.vectorKey}
+          visible={!!texture || missing || !u.vectorKey}
           transparent
           opacity={u.opacity}
           depthWrite={false}
@@ -110,7 +140,7 @@ function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: b
           side={THREE.DoubleSide}
         />
       </mesh>
-      {vectors && <UnderlayLines u={u} vectors={vectors} />}
+      {vectors && <UnderlayDrawing u={u} vectors={vectors} />}
       {selected && <Line points={corners} color="#2563eb" lineWidth={2} depthTest={false} renderOrder={5} />}
     </group>
   )

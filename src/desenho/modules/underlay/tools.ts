@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { ToolDefinition } from '@/engine/types'
 import type { Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
+import { scaleLabel, snapUsual } from '@/utils/pdf/scale'
 
 /**
  * Tools for the bases (PDF/imagens):
@@ -58,7 +59,8 @@ export const calibrateTool: ToolDefinition = {
     const s = useEditorStore.getState()
     const u = target()
     if (!u) return s.setActiveTool('select')
-    const p: Vec2 = [event.point[0], event.point[2]]
+    // On the PDF's own corners and lines: a click "more or less there" would spoil the scale.
+    const p = event.snapped
     const st = useUnderlayTool.getState()
     if (!st.first) return st.setFirst(p)
     const first = st.first
@@ -77,16 +79,20 @@ export function applyCalibration(realMeters: number) {
   const u = target()
   st.setCalibration(null)
   if (!c || !u || !(realMeters > 0)) return
-  const k = realMeters / c.measured
+  let metersPerPixel = u.metersPerPixel * (realMeters / c.measured)
+  // A dimension is written to the centimeter: when the result is a usual scale within that
+  // rounding (1:125,2 from "3,53"), the sheet is exactly 1:125.
+  if (u.inPoints) metersPerPixel = snapUsual(metersPerPixel, Math.min(0.004, 0.0005 + 0.006 / realMeters))
+  const k = metersPerPixel / u.metersPerPixel
   // Scale about the first point, so it stays where it is.
   s.updateUnderlay(u.id, {
-    metersPerPixel: u.metersPerPixel * k,
+    metersPerPixel,
     position: [c.first[0] + (u.position[0] - c.first[0]) * k, c.first[1] + (u.position[1] - c.first[1]) * k],
   })
   s.setActiveTool('select')
   s.selectUnderlay(u.id)
   const cm = Math.round(realMeters * 1000) / 10
-  s.notify(`Escala acertada: essa medida agora tem ${String(cm).replace('.', ',')} cm no projeto (1:1)`)
+  s.notify(`Escala acertada${u.inPoints ? ` (${scaleLabel(metersPerPixel)})` : ''}: essa medida agora tem ${String(cm).replace('.', ',')} cm no projeto`)
 }
 
 export const moveUnderlayTool: ToolDefinition = {
@@ -98,7 +104,7 @@ export const moveUnderlayTool: ToolDefinition = {
     const u = target()
     if (!u) return s.setActiveTool('select')
     const st = useUnderlayTool.getState()
-    if (!st.first) return st.setFirst([event.point[0], event.point[2]])
+    if (!st.first) return st.setFirst(event.snapped)
     const to = event.snapped
     const dx = to[0] - st.first[0]
     const dz = to[1] - st.first[1]

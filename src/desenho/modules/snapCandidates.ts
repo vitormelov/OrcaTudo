@@ -5,6 +5,9 @@ import { edgesOf } from '@/modules/align'
 import { getCachedVectors } from '@/services/underlayImages'
 import { columnHeight } from '@/modules/structure/column'
 import { visibilityNow } from '@/modules/viewRange'
+import { useEditorStore } from '@/store/editorStore'
+import { useUnderlayTool } from '@/modules/underlay/tools'
+import { snapToVectors } from '@/utils/pdf/snap'
 
 /**
  * Snap references of the active level, like Revit's: every corner of a column, beam, wall,
@@ -55,13 +58,17 @@ export function sceneSnapCandidates(state: Pick<EditorState, 'levels' | 'activeL
   return out
 }
 
-/** Snaps on the lines of the PDF bases (vector) of the active level. */
-export function underlaySnapper(state: Pick<EditorState, 'underlays' | 'activeLevelId'>): ExtraSnap | undefined {
-  const bases = state.underlays.filter((u) => u.visible && u.vectorKey && u.levelId === state.activeLevelId)
+/**
+ * Snaps on the lines of the PDF bases of the active level, as in Revit: ends, crossings,
+ * middles, centers of circles and any point along a line.
+ */
+export function underlaySnapper(state: Pick<EditorState, 'underlays' | 'activeLevelId' | 'activeToolId'>): ExtraSnap | undefined {
+  // Placing a base: it must not snap to its own lines, only to the model and other bases.
+  const moving = state.activeToolId === 'underlay.move' && useUnderlayTool.getState().first ? useEditorStore.getState().selectedUnderlayId : null
+  const bases = state.underlays.filter((u) => u.visible && u.snap !== false && u.vectorKey && u.levelId === state.activeLevelId && u.id !== moving)
   if (!bases.length) return undefined
   return (cursor, radius) => {
-    let best: { point: Vec2; kind: SnapKind; distance: number; score: number } | null = null
-    let nearest: { point: Vec2; distance: number } | null = null
+    let best: PdfSnap | null = null
     for (const u of bases) {
       const v = getCachedVectors(u.vectorKey!)
       if (!v) continue
@@ -69,47 +76,24 @@ export function underlaySnapper(state: Pick<EditorState, 'underlays' | 'activeLe
       const rot = (u.rotation * Math.PI) / 180
       const cos = Math.cos(rot)
       const sin = Math.sin(rot)
-      // World → image pixels (inverse of the base's placement).
+      // World → page (inverse of the base's placement).
       const wx = cursor[0] - u.position[0]
       const wz = cursor[1] - u.position[1]
-      const lx = wx * cos - wz * sin
-      const lz = wx * sin + wz * cos
-      const cx = lx / m + u.pixelWidth / 2
-      const cy = lz / m + u.pixelHeight / 2
-      const r = radius / m
-      const toWorld = (px: number, py: number): Vec2 => {
-        const x = (px - u.pixelWidth / 2) * m
-        const z = (py - u.pixelHeight / 2) * m
-        return [u.position[0] + x * cos + z * sin, u.position[1] - x * sin + z * cos]
-      }
-      const pos = v.positions
-      const midPenalty = r * (3 / 14)
-      for (let i = 0; i < pos.length; i += 4) {
-        const x1 = pos[i]
-        const y1 = pos[i + 1]
-        const x2 = pos[i + 2]
-        const y2 = pos[i + 3]
-        // Quick reject: segment's box far from the cursor.
-        if (Math.min(x1, x2) > cx + r || Math.max(x1, x2) < cx - r || Math.min(y1, y2) > cy + r || Math.max(y1, y2) < cy - r) continue
-        for (const [px, py, kind, pen] of [
-          [x1, y1, 'endpoint', 0],
-          [x2, y2, 'endpoint', 0],
-          [(x1 + x2) / 2, (y1 + y2) / 2, 'midpoint', midPenalty],
-        ] as const) {
-          const d = Math.hypot(px - cx, py - cy)
-          if (d < r && (!best || d + pen < best.score)) best = { point: toWorld(px, py), kind, distance: d * m, score: d + pen }
-        }
-        const dx = x2 - x1
-        const dy = y2 - y1
-        const len2 = dx * dx + dy * dy
-        if (len2 < 1e-9) continue
-        const t = Math.max(0, Math.min(1, ((cx - x1) * dx + (cy - y1) * dy) / len2))
-        const d = Math.hypot(x1 + t * dx - cx, y1 + t * dy - cy)
-        if (d < r * 0.6 && (!nearest || d * m < nearest.distance)) nearest = { point: toWorld(x1 + t * dx, y1 + t * dy), distance: d * m }
-      }
+      const hit = snapToVectors(v, (wx * cos - wz * sin) / m + u.pixelWidth / 2, (wx * sin + wz * cos) / m + u.pixelHeight / 2, radius / m)
+      if (!hit) continue
+      const score = hit.score * m
+      if (best && (best.kind === 'nearest') === (hit.kind === 'nearest') ? best.score <= score : best && hit.kind === 'nearest') continue
+      const x = (hit.x - u.pixelWidth / 2) * m
+      const z = (hit.y - u.pixelHeight / 2) * m
+      best = { point: [u.position[0] + x * cos + z * sin, u.position[1] - x * sin + z * cos], kind: hit.kind, distance: hit.distance * m, score }
     }
-    if (best) return { point: best.point, kind: best.kind, distance: best.distance }
-    if (nearest) return { point: nearest.point, kind: 'nearest', distance: nearest.distance }
-    return null
+    return best
   }
+}
+
+interface PdfSnap {
+  point: Vec2
+  kind: SnapKind
+  distance: number
+  score: number
 }

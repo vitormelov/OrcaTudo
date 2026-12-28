@@ -21,6 +21,7 @@ const SNAP_TOOLS = new Set([
   'slab.draw',
   'site.rect',
   'site.draw',
+  'underlay.calibrate',
   'underlay.move',
   'copy.place',
   'copy',

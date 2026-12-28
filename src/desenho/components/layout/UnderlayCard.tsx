@@ -1,8 +1,9 @@
 import { useEditorStore } from '@/store/editorStore'
 import { NumberField } from '@/components/ui/fields'
-import { deleteUnderlayImage } from '@/services/underlayImages'
+import { deleteUnderlayData } from '@/services/underlayImages'
 import { startUnderlayTool } from '@/modules/underlay/tools'
 import { formatNumber } from '@/utils/format'
+import { metersPerPoint, scaleOf } from '@/utils/pdf/scale'
 
 const input =
   'mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]'
@@ -28,11 +29,26 @@ export function UnderlayCard() {
       </div>
       <p className="text-xs text-[var(--color-text-muted)]">
         Tamanho real: {formatNumber(w)} × {formatNumber(h)} m.{' '}
-        {u.vectorKey
-          ? 'As linhas foram lidas do PDF (vetoriais): ficam nítidas em qualquer zoom.'
-          : 'Imagem (sem linhas vetoriais).'}{' '}
+        {u.vectorKey ? 'Linhas de verdade, lidas do PDF: nítidas em qualquer zoom.' : 'Imagem (sem linhas para encaixar).'}{' '}
         Fica de fundo para desenhar por cima: os cliques passam por ela.
       </p>
+
+      {u.inPoints && (
+        <label className="block text-xs font-medium text-[var(--color-text-muted)]">
+          Escala do PDF (1:)
+          <NumberField
+            min={1}
+            max={20000}
+            step={1}
+            value={Math.round(scaleOf(u.metersPerPixel) * 100) / 100}
+            onCommit={(n) => {
+              // Same value on screen: keep the exact scale behind the rounding.
+              if (n > 0 && Math.abs(n - scaleOf(u.metersPerPixel)) > 0.006) update(u.id, { metersPerPixel: metersPerPoint(n) })
+            }}
+            className={input}
+          />
+        </label>
+      )}
 
       <div className="grid grid-cols-2 gap-2">
         <button type="button" className={btn} onClick={() => startUnderlayTool('underlay.calibrate')}>
@@ -55,6 +71,13 @@ export function UnderlayCard() {
           className="mt-1 w-full"
         />
       </label>
+
+      {u.vectorKey && (
+        <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-muted)]">
+          <input type="checkbox" checked={u.snap !== false} onChange={(e) => update(u.id, { snap: e.target.checked })} />
+          Encaixar o cursor nas linhas do PDF
+        </label>
+      )}
 
       {u.vectorKey && (
         <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-muted)]">
@@ -90,7 +113,7 @@ export function UnderlayCard() {
           onClick={() => {
             if (!window.confirm(`Remover a base "${u.name}" do projeto?`)) return
             remove(u.id)
-            void deleteUnderlayImage(u.imageKey)
+            for (const key of [u.imageKey, u.vectorKey]) if (key) void deleteUnderlayData(key)
           }}
         >
           Remover
