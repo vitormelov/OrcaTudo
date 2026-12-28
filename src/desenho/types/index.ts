@@ -82,7 +82,7 @@ export interface Underlay {
   imageKey?: string
   /** Lines, fills and letters read from the PDF (crisp at any zoom), stored like the image */
   vectorKey?: string
-  /** Draw every line black instead of the PDF's colors */
+  /** Black and white: black lines, gray fills and pictures */
   monochrome?: boolean
   /** Sizes are in points of paper (1/72 in), so metersPerPixel is exactly the drawing scale */
   inPoints?: boolean

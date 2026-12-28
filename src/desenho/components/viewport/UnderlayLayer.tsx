@@ -6,16 +6,18 @@ import { loadUnderlayImage, loadUnderlayVectors } from '@/services/underlayImage
 import { useUnderlayTool } from '@/modules/underlay/tools'
 import type { Underlay } from '@/types'
 import { SEG, type PdfVectors } from '@/utils/pdf/vectors'
+import { fillTone, lineTone } from '@/utils/pdf/tone'
 
 const loader = new THREE.TextureLoader()
 
-/** Lines need a hair more light or dark than the fills to stay readable on the white view. */
-function lineColor(r: number, g: number, b: number, monochrome?: boolean): [number, number, number] {
-  if (monochrome) return [0.08, 0.08, 0.08]
-  // Very light lines (white in CAD) would vanish.
-  if (0.3 * r + 0.59 * g + 0.11 * b > 0.93) return [0.35, 0.35, 0.35]
-  return [r, g, b]
+/** Black and white for the picture part (photos, logos, scans). */
+const toGray: THREE.Material['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    '#include <map_fragment>\n  diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));',
+  )
 }
+const asIs: THREE.Material['onBeforeCompile'] = () => {}
 
 /** The PDF's own lines, fills and letters, drawn by the GPU: sharp at any zoom, like in Revit. */
 function UnderlayDrawing({ u, vectors }: { u: Underlay; vectors: PdfVectors }) {
@@ -29,11 +31,11 @@ function UnderlayDrawing({ u, vectors }: { u: Underlay; vectors: PdfVectors }) {
     let o = 0
     for (let i = 0; i < vectors.kinds.length; i++) {
       if (vectors.kinds[i] === SEG.hidden) continue
-      const c = lineColor(vectors.colors[i * 3] / 255, vectors.colors[i * 3 + 1] / 255, vectors.colors[i * 3 + 2] / 255, u.monochrome)
+      const c = lineTone(vectors.colors[i * 3], vectors.colors[i * 3 + 1], vectors.colors[i * 3 + 2], u.monochrome)
       for (const e of [0, 1]) {
         pos[o] = p[i * 4 + e * 2] - u.pixelWidth / 2
         pos[o + 2] = p[i * 4 + e * 2 + 1] - u.pixelHeight / 2
-        for (let k = 0; k < 3; k++) col[o + k] = Math.round(c[k] * 255)
+        for (let k = 0; k < 3; k++) col[o + k] = c[k]
         o += 3
       }
     }
@@ -51,12 +53,17 @@ function UnderlayDrawing({ u, vectors }: { u: Underlay; vectors: PdfVectors }) {
       pos[i * 3] = vectors.fillPositions[i * 2] - u.pixelWidth / 2
       pos[i * 3 + 2] = vectors.fillPositions[i * 2 + 1] - u.pixelHeight / 2
     }
+    let colors = vectors.fillColors
+    if (u.monochrome) {
+      colors = colors.slice()
+      for (let i = 0; i < colors.length; i += 3) colors.set(fillTone(colors[i], colors[i + 1], colors[i + 2], true), i)
+    }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(vectors.fillColors, 3, true))
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3, true))
     geo.setIndex(new THREE.BufferAttribute(vectors.fillIndex, 1))
     return geo
-  }, [vectors, u.pixelWidth, u.pixelHeight])
+  }, [vectors, u.pixelWidth, u.pixelHeight, u.monochrome])
 
   useEffect(() => () => lines.dispose(), [lines])
   useEffect(() => () => fills?.dispose(), [fills])
@@ -130,6 +137,8 @@ function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: b
       <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} renderOrder={-1}>
         <planeGeometry args={[w, h]} />
         <meshBasicMaterial
+          key={u.monochrome ? 'pb' : 'cor'}
+          onBeforeCompile={u.monochrome ? toGray : asIs}
           map={texture}
           color={texture ? '#ffffff' : missing ? '#fde2e2' : '#f1f1f1'}
           visible={!!texture || missing || !u.vectorKey}

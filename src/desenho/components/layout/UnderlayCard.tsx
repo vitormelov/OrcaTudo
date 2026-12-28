@@ -79,12 +79,10 @@ export function UnderlayCard() {
         </label>
       )}
 
-      {u.vectorKey && (
-        <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-muted)]">
-          <input type="checkbox" checked={!!u.monochrome} onChange={(e) => update(u.id, { monochrome: e.target.checked })} />
-          Linhas pretas (ignorar as cores do PDF)
-        </label>
-      )}
+      <label className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-muted)]">
+        <input type="checkbox" checked={!!u.monochrome} onChange={(e) => update(u.id, { monochrome: e.target.checked })} />
+        Preto e branco
+      </label>
 
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-xs font-medium text-[var(--color-text-muted)]">

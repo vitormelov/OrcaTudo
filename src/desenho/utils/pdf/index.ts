@@ -103,16 +103,3 @@ export async function renderPictures(p: PdfPage): Promise<Blob> {
   } as unknown as Parameters<typeof p.page.render>[0]).promise
   return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Falha ao gerar a imagem'))), 'image/png'))
 }
-
-/** Pictures (PNG/JPG) come in as they are. */
-export async function readImage(file: File): Promise<{ blob: Blob; width: number; height: number }> {
-  const url = URL.createObjectURL(file)
-  const img = new Image()
-  await new Promise((resolve, reject) => {
-    img.onload = resolve
-    img.onerror = reject
-    img.src = url
-  })
-  URL.revokeObjectURL(url)
-  return { blob: file, width: img.naturalWidth, height: img.naturalHeight }
-}

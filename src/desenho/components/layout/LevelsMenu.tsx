@@ -210,7 +210,7 @@ export function UnderlayMenu() {
   const selectUnderlay = useEditorStore((s) => s.selectUnderlay)
   const updateUnderlay = useEditorStore((s) => s.updateUnderlay)
   return (
-    <BarMenu label={underlays.length ? `Base PDF (${underlays.length})` : 'Base PDF'} title="PDF ou imagem para desenhar por cima" align="right" width="w-60">
+    <BarMenu label={underlays.length ? `Base PDF (${underlays.length})` : 'Base PDF'} title="PDF para desenhar por cima" align="right" width="w-60">
       <ul className="p-1.5">
               {underlays.map((u) => (
                 <li key={u.id} className="flex items-center">

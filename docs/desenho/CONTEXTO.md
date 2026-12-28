@@ -146,6 +146,8 @@ PDF é 1 m no desenho. Tudo em `src/desenho/utils/pdf/`:
 - As medidas ficam em **pontos de papel** (`inPoints`), sem arredondar: escala 1:N é
   `N × 0,0254 / 72` metros por ponto.
 - Prancha "ajustada ao papel" diz 1:100 e mede, por exemplo, 1:97,5: vale a medida.
+- **Importar PDF** abre uma janela com a prévia (`PdfPreview.tsx`), a cor (colorido ou preto e
+  branco), o pavimento e a escala. As cores da prévia e do desenho saem de `tone.ts`.
 - Só fotos e logotipos continuam como imagem. PDF escaneado não tem linhas: o site avisa.
 - As bases ficam no IndexedDB do navegador (`quantifica-underlays`), não no desenho.
 
