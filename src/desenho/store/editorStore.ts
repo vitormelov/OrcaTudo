@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { rememberProps } from '@/modules/sticky'
-import { historyManager } from '@/engine/history'
+import { historyManager, type HistoryStep } from '@/engine/history'
 import { registry } from '@/engine/registry'
 import { persistenceBridge } from '@/engine/persistence'
 import { quantifyAll } from '@/engine/quantify'
@@ -131,6 +131,7 @@ export interface EditorState {
   updateElementPlacement: (id: string, placement: Partial<ElementPlacement>) => void
   deleteSelected: () => void
   deleteElements: (ids: string[]) => void
+  applyHistoryStep: (step: HistoryStep | null) => void
   undo: () => void
   redo: () => void
   setBdi: (bdi: number) => void
@@ -162,6 +163,8 @@ export interface EditorState {
   selectedUnderlayId: string | null
   addUnderlay: (u: Underlay) => void
   updateUnderlay: (id: string, patch: Partial<Underlay>) => void
+  /** Records a finished move of a base as one undo step */
+  commitUnderlayMove: (id: string, before: Vec2) => void
   removeUnderlay: (id: string) => void
   selectUnderlay: (id: string | null) => void
 }
@@ -610,18 +613,23 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set({ selectedIds: [] })
   },
 
-  undo: () => {
-    const result = historyManager.undo()
-    if (!result) return
-    set({ elements: result, summary: recompute(result, get().budget, get().levels), selectedIds: [] })
+  applyHistoryStep: (step) => {
+    if (!step) return
+    if ('underlayId' in step) {
+      get().updateUnderlay(step.underlayId, { position: step.position })
+      return
+    }
+    const { elements } = step
+    set({ elements, summary: recompute(elements, get().budget, get().levels), selectedIds: [] })
     get().touchAutosave()
   },
 
+  undo: () => {
+    get().applyHistoryStep(historyManager.undo())
+  },
+
   redo: () => {
-    const result = historyManager.redo()
-    if (!result) return
-    set({ elements: result, summary: recompute(result, get().budget, get().levels), selectedIds: [] })
-    get().touchAutosave()
+    get().applyHistoryStep(historyManager.redo())
   },
 
   setBdi: (bdi) => {
@@ -704,6 +712,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   updateUnderlay: (id, patch) => {
     set({ underlays: get().underlays.map((u) => (u.id === id ? { ...u, ...patch } : u)) })
     get().touchAutosave()
+  },
+  commitUnderlayMove: (id, before) => {
+    const after = get().underlays.find((u) => u.id === id)?.position
+    if (after) historyManager.push({ type: 'moveUnderlay', id, before, after })
   },
   removeUnderlay: (id) => {
     set({

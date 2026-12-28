@@ -1,4 +1,5 @@
 import { Html, Line } from '@react-three/drei'
+import { PointDot } from '@/components/viewport/PointDot'
 import { SnapMarker } from '@/components/viewport/SnapMarker'
 import { useEditorStore } from '@/store/editorStore'
 import { distance2, rectangleFromCorners } from '@/geometry/polygon'
@@ -99,10 +100,7 @@ export function DraftPreview() {
   return (
     <group position={[0, baseY, 0]}>
       {draftVertices.map((v, i) => (
-        <mesh key={`d-${i}`} position={[v[0], 0.05, v[1]]} raycast={noRaycast}>
-          <sphereGeometry args={[0.08, 16, 16]} />
-          <meshStandardMaterial color={ACCENT} emissive={ACCENT} emissiveIntensity={0.2} />
-        </mesh>
+        <PointDot key={`d-${i}`} position={[v[0], 0.04, v[1]]} color={ACCENT} />
       ))}
 
       {/* Walls already exist along the chain, so only the floor outline needs a polyline. */}
@@ -161,10 +159,7 @@ export function DraftPreview() {
       )}
 
       {measurePoints.map((v, i) => (
-        <mesh key={`m-${i}`} position={[v[0], 0.06, v[1]]} raycast={noRaycast}>
-          <sphereGeometry args={[0.07, 16, 16]} />
-          <meshStandardMaterial color="#ea580c" />
-        </mesh>
+        <PointDot key={`m-${i}`} position={[v[0], 0.05, v[1]]} color="#ea580c" />
       ))}
 
       {measurePoints.length === 2 && (

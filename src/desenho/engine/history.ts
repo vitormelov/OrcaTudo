@@ -1,8 +1,17 @@
-import type { ElementRecord } from '@/types'
+import type { ElementRecord, Vec2 } from '@/types'
 
 export type HistoryCommand =
   | { type: 'setElements'; before: ElementRecord[]; after: ElementRecord[] }
+  | { type: 'moveUnderlay'; id: string; before: Vec2; after: Vec2 }
   | { type: 'noop' }
+
+/** What an undo or redo puts back */
+export type HistoryStep = { elements: ElementRecord[] } | { underlayId: string; position: Vec2 }
+
+function stepOf(cmd: Exclude<HistoryCommand, { type: 'noop' }>, side: 'before' | 'after'): HistoryStep {
+  if (cmd.type === 'moveUnderlay') return { underlayId: cmd.id, position: cmd[side] }
+  return { elements: structuredClone(cmd[side]) }
+}
 
 const MAX_HISTORY = 80
 
@@ -25,18 +34,18 @@ export class HistoryManager {
     return this.redoStack.length > 0
   }
 
-  undo(): ElementRecord[] | null {
+  undo(): HistoryStep | null {
     const cmd = this.undoStack.pop()
     if (!cmd || cmd.type === 'noop') return null
     this.redoStack.push(cmd)
-    return structuredClone(cmd.before)
+    return stepOf(cmd, 'before')
   }
 
-  redo(): ElementRecord[] | null {
+  redo(): HistoryStep | null {
     const cmd = this.redoStack.pop()
     if (!cmd || cmd.type === 'noop') return null
     this.undoStack.push(cmd)
-    return structuredClone(cmd.after)
+    return stepOf(cmd, 'after')
   }
 
   clear() {

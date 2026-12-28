@@ -19,19 +19,19 @@ import { LevelPlanes } from '@/components/viewport/LevelPlanes'
 import { ViewBar } from '@/components/viewport/ViewBar'
 import { UnderlayLayer } from '@/components/viewport/UnderlayLayer'
 import { CalibrateDialog } from '@/components/layout/CalibrateDialog'
-import { useUnderlayTool } from '@/modules/underlay/tools'
+import { grabUnderlay, underlayAt, useUnderlayTool } from '@/modules/underlay/tools'
 import { screenProjector } from '@/components/viewport/screen'
 import { justDragged, markDragEnd } from '@/modules/shared'
 import { trackDrag } from '@/modules/drag'
 import { barButton, barButtonOn, useDismiss } from '@/components/ui/Flyout'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
-import { cancelCopy, confirmCopyPick, copySet, getClipboard, movedPreview, useCopyTool } from '@/modules/copy'
+import { cancelCopy, canGrabUnderlay, confirmCopyPick, copySet, getClipboard, movedPreview, useCopyTool } from '@/modules/copy'
 import { hoverAt, setAlignView, useAlignStore, type Edge } from '@/modules/align'
 import { Html, Line } from '@react-three/drei'
 import { FOOTING_PRESETS } from '@/modules/structure/footing'
 import type { ToolPointerEvent } from '@/engine/types'
 import { formatLength, formatNumber } from '@/utils/format'
-import type { ElementRecord, Vec2, Vec3 } from '@/types'
+import type { ElementRecord, Underlay, Vec2, Vec3 } from '@/types'
 import { PlacementGhost } from '@/components/viewport/PlacementGhost'
 import { SectionLevels } from '@/components/viewport/SectionLevels'
 import { ToolWheel } from './ToolWheel'
@@ -195,6 +195,9 @@ function MarqueeSelect() {
       pressedElement = false
       const store = useEditorStore.getState()
       if (store.activeToolId !== 'select' || down.button !== 0 || down.shiftKey) return
+      // A selected base that is not locked moves with the drag, instead of opening the window.
+      const base = down.ctrlKey || down.metaKey ? null : draggableUnderlay(getThree(), down)
+      if (base) return startUnderlayDrag(base, down, getThree())
       const rect = canvas.getBoundingClientRect()
       let active = false
       const onMove = (ev: PointerEvent) => {
@@ -385,6 +388,75 @@ function startMoveDrag(id: string, native: PointerEvent, three: RootState) {
   trackDrag(onMove, onEnd)
 }
 
+function activeLevelY(): number {
+  const s = useEditorStore.getState()
+  return (s.levels.find((l) => l.id === s.activeLevelId) ?? s.levels[0])?.elevation ?? 0
+}
+
+function draggableUnderlay(three: RootState, ev: PointerEvent): Underlay | null {
+  const id = useEditorStore.getState().selectedUnderlayId
+  const p = id ? rayToPlane(three, ev, activeLevelY()) : null
+  const u = p && underlayAt(p)
+  return u && u.id === id && !u.locked ? u : null
+}
+
+/**
+ * Drags a base. Taken by one of its lines or corners, that exact point is what snaps to the
+ * model (and to the other bases), so it lands right on a corner.
+ */
+function startUnderlayDrag(u: Underlay, down: PointerEvent, three: RootState) {
+  const y = activeLevelY()
+  const start = rayToPlane(three, down, y)
+  if (!start) return
+  const snapAt = (p: Vec2, only: 'self' | 'others') => {
+    const s = useEditorStore.getState()
+    const rect = three.gl.domElement.getBoundingClientRect()
+    const project = screenProjector(three.camera, rect)
+    const target: Vec3 = [p[0], y, p[1]]
+    const underlays = s.underlays.filter((x) => (x.id === u.id) === (only === 'self'))
+    const cursor = project(target) ?? [down.clientX - rect.left, down.clientY - rect.top]
+    const candidates = only === 'self' ? [] : sceneSnapCandidates(s)
+    return { snap: snapToScene(target, s.cameraDistance, candidates, { cursor, project }, underlaySnapper({ ...s, underlays })), project }
+  }
+  const own = snapAt(start, 'self').snap
+  const grab: Vec2 = own.kind === 'grid' ? start : own.point
+  let started = false
+
+  const onMove = (ev: PointerEvent) => {
+    if (!started) {
+      // The press was on an element or a grip lying over the base: that is what moves.
+      if (pressedElement || gripDragging) return stop()
+      if (Math.hypot(ev.clientX - down.clientX, ev.clientY - down.clientY) < 5) return
+      started = true
+      three.gl.domElement.style.cursor = 'grabbing'
+    }
+    const hit = rayToPlane(three, ev, y)
+    if (!hit) return
+    const { snap: raw, project } = snapAt([grab[0] + hit[0] - start[0], grab[1] + hit[1] - start[1]], 'others')
+    const snap = lockToAxis(raw, grab, y, project)
+    const s = useEditorStore.getState()
+    s.setSnapCursor(snap.point, snap.kind)
+    // Only a ghost goes along; the base itself changes place when the button is let go.
+    useUnderlayTool.getState().setDragged([u.position[0] + snap.point[0] - grab[0], u.position[1] + snap.point[1] - grab[1]])
+  }
+  const onEnd = (cancelled: boolean) => {
+    three.gl.domElement.style.cursor = ''
+    useAxisLock.getState().set(null)
+    if (!started) return
+    const s = useEditorStore.getState()
+    s.setSnapCursor(null)
+    const to = useUnderlayTool.getState().dragged
+    useUnderlayTool.getState().setDragged(null)
+    if (cancelled) return
+    markDragEnd()
+    if (!to) return
+    s.updateUnderlay(u.id, { position: to })
+    s.commitUnderlayMove(u.id, u.position)
+    s.notify('PDF movido · use Travar para ele não sair do lugar')
+  }
+  const stop = trackDrag(onMove, onEnd)
+}
+
 function SceneContent() {
   const elements = useEditorStore((s) => s.elements)
   const selectedIds = useEditorStore((s) => s.selectedIds)
@@ -415,7 +487,16 @@ function SceneContent() {
     if (justDragged()) return
     if (!claimDispatch()) return
     if (store.activeToolId === 'select') {
-      if (!e.nativeEvent.ctrlKey && !e.nativeEvent.metaKey) store.selectOne(null)
+      if (e.nativeEvent.ctrlKey || e.nativeEvent.metaKey) return
+      // With something selected, the first click on empty space only lets go of it.
+      const base = store.selectedIds.length ? null : underlayAt([e.point.x, e.point.z])
+      if (base && !base.locked && canGrabUnderlay()) {
+        const at = snapFromClick(getThree(), e.nativeEvent)
+        if (at) grabUnderlay(base.id, at)
+        return
+      }
+      if (base && !base.locked) store.selectUnderlay(base.id)
+      else store.selectOne(null)
       return
     }
     runTool([e.point.x, e.point.y, e.point.z], e.nativeEvent, getThree())
@@ -938,33 +1019,6 @@ function CopyDimension({ from, to }: { from: Vec2; to: Vec2 }) {
   )
 }
 
-/** While picking what to copy: the select tool works as usual, this bar confirms. */
-function CopyPrompt() {
-  const phase = useCopyTool((s) => s.phase)
-  const mode = useCopyTool((s) => s.mode)
-  const count = useEditorStore((s) => s.selectedIds.length)
-  if (phase !== 'pick') return null
-  return (
-    <div className="pointer-events-auto absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white px-4 py-2 text-sm shadow-[var(--shadow-md)]">
-      <span>
-        <b>{mode === 'move' ? 'Mover' : 'Copiar'}:</b> selecione os itens (clique, Ctrl+clique ou janela) ·{' '}
-        <span className="text-[var(--color-text-muted)]">{count} selecionado(s)</span>
-      </span>
-      <button
-        type="button"
-        disabled={!count}
-        onClick={confirmCopyPick}
-        className="rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-3 py-1 text-xs font-semibold text-white disabled:opacity-40"
-      >
-        Confirmar (Enter)
-      </button>
-      <button type="button" onClick={cancelCopy} className="text-xs text-[var(--color-text-muted)] underline">
-        Cancelar
-      </button>
-    </div>
-  )
-}
-
 function PreviewElements({ list }: { list: ElementRecord[] }) {
   return (
     <group raycast={() => null}>
@@ -988,7 +1042,6 @@ export function Viewport() {
       <div className="relative min-h-0 flex-1 overflow-hidden bg-white" style={{ cursor: crosshair ? 'crosshair' : 'default' }}>
         <CalibrateDialog />
         <MarqueeRect />
-        <CopyPrompt />
         <Canvas
           camera={{ position: [12, 14, 12], fov: 45, near: 0.1, far: 500 }}
           gl={{ antialias: true, alpha: false }}
@@ -1073,6 +1126,9 @@ function StatusBar() {
         : 'Clique onde fica a cópia (encaixa nos cantos, meios e centros) · cada clique faz mais uma · Esc termina'
       : `${copyMode === 'move' ? 'Mover' : 'Copiar'}: clique no ponto de partida (ex.: um ponto da viga, centro ou canto do pilar) · Esc cancela`
   const underlayFirst = useUnderlayTool((s) => s.first) != null
+  const pickCount = useEditorStore((s) => s.selectedIds.length)
+  const canMoveBase = useEditorStore((s) => s.underlays.some((u) => u.visible && !u.locked && u.levelId === s.activeLevelId))
+  const looseBase = useEditorStore((s) => s.underlays.some((u) => u.id === s.selectedUnderlayId && !u.locked))
   const corte = useEditorStore((s) => s.viewMode === 'corte')
   const completo = useEditorStore((s) => s.activePackage === 'completo')
   const alignHint = alignRef
@@ -1190,8 +1246,8 @@ function StatusBar() {
           : 'Calibrar: clique numa ponta de uma cota do PDF (quanto maior, mais exato)'
       case 'underlay.move':
         return underlayFirst
-          ? 'Agora clique onde esse ponto deve ficar (encaixa nos elementos) · Esc cancela'
-          : 'Mover base: clique num ponto do PDF (ex.: canto de um pilar)'
+          ? 'Agora clique onde esse ponto deve ficar (encaixa nos cantos) · Esc cancela'
+          : 'Mover PDF: clique num ponto dele (ex.: a quina de um pilar)'
       case 'copy':
       case 'move':
         return copyHint
@@ -1214,11 +1270,13 @@ function StatusBar() {
             : 'Clique onde fica o ponto (quantos quiser) · a altura do piso fica no painel · Esc termina'
         return corte
           ? 'Corte: só para conferir. Volte para 3D ou Planta para desenhar.'
+          : looseBase
+            ? 'Arraste o PDF para mover (encaixa nos elementos) · Travar, no painel, prende no lugar · Esc solta'
           : completo
             ? 'Clique num objeto para selecionar. Para desenhar, abra a aba da disciplina.'
             : 'Clique num objeto para selecionar, ou escolha à esquerda o que desenhar.'
     }
-  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, corte, completo, underlayFirst, copyHint])
+  }, [activeToolId, draftVertices.length, measureDistance, footingPreset, alignHint, corte, completo, underlayFirst, looseBase, copyHint])
 
   const saveLabel =
     saveStatus === 'saving'
@@ -1229,9 +1287,17 @@ function StatusBar() {
           ? 'Erro ao salvar'
           : ''
 
-  const busy = activeToolId !== 'select'
+  // Copiar/Mover, choosing what: the select tool works as usual and Confirmar goes on.
+  const picking = copyPhaseHint === 'pick'
+  const busy = activeToolId !== 'select' || picking
   // How to leave is the same for every tool: said once, apart from the instruction.
-  const text = tip.replace(/ · Esc (cancela|termina)$/, '')
+  const text = picking
+    ? pickCount
+      ? `${copyMode === 'move' ? 'Mover' : 'Copiar'}: ${pickCount} selecionado(s) · Ctrl+clique soma mais`
+      : copyMode === 'move'
+        ? `Mover: clique no objeto${canMoveBase ? ', ou num canto do PDF para levá-lo' : ''}`
+        : 'Copiar: selecione os itens (clique, Ctrl+clique ou janela)'
+    : tip.replace(/ · Esc (cancela|termina)$/, '')
 
   // Fixed height: the drawing must not change size while the text changes.
   return (
@@ -1239,7 +1305,17 @@ function StatusBar() {
       <p role="status" title={text} className={`line-clamp-2 min-w-0 flex-1 leading-4 ${busy ? 'font-medium text-[var(--color-text)]' : ''}`}>
         {text}
       </p>
-      {busy && <span className="shrink-0 rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[11px]">Esc para</span>}
+      {picking && pickCount > 0 && (
+        <button type="button" onClick={confirmCopyPick} className="shrink-0 rounded-[var(--radius-sm)] bg-[var(--color-accent)] px-2.5 py-1 text-[11px] font-semibold text-white">
+          Confirmar (Enter)
+        </button>
+      )}
+      {picking && (
+        <button type="button" onClick={cancelCopy} className="shrink-0 text-[11px] underline">
+          Cancelar
+        </button>
+      )}
+      {busy && !picking && <span className="shrink-0 rounded border border-[var(--color-border)] px-1.5 py-0.5 text-[11px]">Esc para</span>}
       {snapCursor && (
         <span className="shrink-0 text-right text-[11px] leading-4 tabular-nums">
           X {formatNumber(snapCursor[0])} · Y {formatNumber(-snapCursor[1] || 0)} m

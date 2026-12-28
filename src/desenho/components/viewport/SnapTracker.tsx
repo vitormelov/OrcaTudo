@@ -5,7 +5,9 @@ import { snapToScene } from '@/engine/snap'
 import { screenProjector } from '@/components/viewport/screen'
 import { useEditorStore } from '@/store/editorStore'
 import { registry } from '@/engine/registry'
+import { useUnderlayTool } from '@/modules/underlay/tools'
 import { sceneSnapCandidates, underlaySnapper } from '@/modules/snapCandidates'
+import { canGrabUnderlay } from '@/modules/copy'
 import { axisReference, lockToAxis, useAxisLock } from '@/modules/axisLock'
 
 const SNAP_TOOLS = new Set([
@@ -37,9 +39,11 @@ export function SnapTracker() {
   const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), [])
 
   useFrame(() => {
+    // A base being dragged shows its own snap.
+    if (useUnderlayTool.getState().dragged) return
     const store = useEditorStore.getState()
     // Listed tools plus any tool that creates an element (canteiro, escavação…)
-    if (!SNAP_TOOLS.has(store.activeToolId) && !registry.getTool(store.activeToolId)?.elementType) {
+    if (!SNAP_TOOLS.has(store.activeToolId) && !canGrabUnderlay() && !registry.getTool(store.activeToolId)?.elementType) {
       if (store.snapCursor !== null) store.setSnapCursor(null)
       if (useAxisLock.getState().lock) useAxisLock.getState().set(null)
       lastKey.current = ''

@@ -99,6 +99,8 @@ export interface Underlay {
   rotation: number
   opacity: number
   visible: boolean
+  /** Pinned in place (like Revit's pin): clicks and drags pass through it */
+  locked?: boolean
 }
 
 /**

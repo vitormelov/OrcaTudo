@@ -1,3 +1,4 @@
+import { setUnderlayLocked } from '@/modules/underlay/tools'
 import { useState } from 'react'
 import { useEditorStore } from '@/store/editorStore'
 import { defaultLevelName, MAX_LEVELS } from '@/utils/levels'
@@ -226,6 +227,14 @@ export function UnderlayMenu() {
                     } ${u.visible ? '' : 'opacity-50'}`}
                   >
                     <span className="truncate text-xs font-medium">{u.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUnderlayLocked(u.id, !u.locked)}
+                    title={u.locked ? 'Travado no lugar: clique para destravar' : 'Travar no lugar'}
+                    className={`px-1 text-[11px] ${u.locked ? '' : 'opacity-40 hover:opacity-100'}`}
+                  >
+                    {u.locked ? '🔒' : '🔓'}
                   </button>
                   <button
                     type="button"

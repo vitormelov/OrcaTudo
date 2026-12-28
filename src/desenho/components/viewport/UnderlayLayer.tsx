@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { Line } from '@react-three/drei'
+import { PointDot } from '@/components/viewport/PointDot'
 import { useEditorStore } from '@/store/editorStore'
 import { loadUnderlayImage, loadUnderlayVectors } from '@/services/underlayImages'
 import { useUnderlayTool } from '@/modules/underlay/tools'
-import type { Underlay } from '@/types'
+import type { Underlay, Vec2 } from '@/types'
 import { SEG, type PdfVectors } from '@/utils/pdf/vectors'
 import { fillTone, lineTone } from '@/utils/pdf/tone'
 
@@ -19,8 +20,15 @@ const toGray: THREE.Material['onBeforeCompile'] = (shader) => {
 }
 const asIs: THREE.Material['onBeforeCompile'] = () => {}
 
+/** Where a base is drawn, from its own center: in its place and, while it moves, where it will land. */
+interface Place {
+  key: 'base' | 'ghost'
+  at: [number, number, number]
+  opacity: number
+}
+
 /** The PDF's own lines, fills and letters, drawn by the GPU: sharp at any zoom, like in Revit. */
-function UnderlayDrawing({ u, vectors }: { u: Underlay; vectors: PdfVectors }) {
+function UnderlayDrawing({ u, vectors, places }: { u: Underlay; vectors: PdfVectors; places: Place[] }) {
   // Kept in the page's units: changing the scale only changes the group.
   const lines = useMemo(() => {
     const p = vectors.positions
@@ -69,21 +77,21 @@ function UnderlayDrawing({ u, vectors }: { u: Underlay; vectors: PdfVectors }) {
   useEffect(() => () => fills?.dispose(), [fills])
 
   const m = u.metersPerPixel
-  return (
-    <group scale={[m, 1, m]}>
+  return places.map((p) => (
+    <group key={p.key} position={p.at} scale={[m, 1, m]}>
       {fills && (
         <mesh geometry={fills} position={[0, 0.003, 0]} raycast={() => null} renderOrder={-1}>
-          <meshBasicMaterial vertexColors transparent opacity={u.opacity} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+          <meshBasicMaterial vertexColors transparent opacity={u.opacity * p.opacity} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
       )}
       <lineSegments geometry={lines} position={[0, 0.004, 0]} raycast={() => null} renderOrder={0}>
-        <lineBasicMaterial vertexColors transparent opacity={Math.min(1, u.opacity + 0.15)} depthWrite={false} toneMapped={false} />
+        <lineBasicMaterial vertexColors transparent opacity={Math.min(1, u.opacity + 0.15) * p.opacity} depthWrite={false} toneMapped={false} />
       </lineSegments>
     </group>
-  )
+  ))
 }
 
-function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: boolean }) {
+function UnderlayPlane({ u, y, selected, ghost }: { u: Underlay; y: number; selected: boolean; ghost: Vec2 | null }) {
   const [texture, setTexture] = useState<THREE.Texture | null>(null)
   const [missing, setMissing] = useState(false)
   const [vectors, setVectors] = useState<PdfVectors | null>(null)
@@ -131,26 +139,54 @@ function UnderlayPlane({ u, y, selected }: { u: Underlay; y: number; selected: b
     [-w / 2, 0.002, h / 2],
     [-w / 2, 0.002, -h / 2],
   ]
+  const places: Place[] = [{ key: 'base', at: [0, 0, 0], opacity: ghost ? 0.3 : 1 }]
+  if (ghost) {
+    // The group is turned with the base: the way to the ghost in its own axes.
+    const rot = THREE.MathUtils.degToRad(u.rotation)
+    const dx = ghost[0] - u.position[0]
+    const dz = ghost[1] - u.position[1]
+    places.push({
+      key: 'ghost',
+      at: [dx * Math.cos(rot) - dz * Math.sin(rot), 0.002, dx * Math.sin(rot) + dz * Math.cos(rot)],
+      opacity: 0.75,
+    })
+  }
   return (
     <group position={[u.position[0], y, u.position[1]]} rotation={[0, THREE.MathUtils.degToRad(u.rotation), 0]}>
       {/* Click-through: drawing on top of the base hits the level plane, not the picture. */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} renderOrder={-1}>
-        <planeGeometry args={[w, h]} />
-        <meshBasicMaterial
-          key={u.monochrome ? 'pb' : 'cor'}
-          onBeforeCompile={u.monochrome ? toGray : asIs}
-          map={texture}
-          color={texture ? '#ffffff' : missing ? '#fde2e2' : '#f1f1f1'}
-          visible={!!texture || missing || !u.vectorKey}
-          transparent
-          opacity={u.opacity}
-          depthWrite={false}
-          toneMapped={false}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-      {vectors && <UnderlayDrawing u={u} vectors={vectors} />}
-      {selected && <Line points={corners} color="#2563eb" lineWidth={2} depthTest={false} renderOrder={5} />}
+      {places.map((p) => (
+        <mesh key={p.key} position={p.at} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} renderOrder={-1}>
+          <planeGeometry args={[w, h]} />
+          <meshBasicMaterial
+            key={u.monochrome ? 'pb' : 'cor'}
+            onBeforeCompile={u.monochrome ? toGray : asIs}
+            map={texture}
+            color={texture ? '#ffffff' : missing ? '#fde2e2' : '#f1f1f1'}
+            visible={!!texture || missing || !u.vectorKey}
+            transparent
+            opacity={u.opacity * p.opacity}
+            depthWrite={false}
+            toneMapped={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ))}
+      {vectors && <UnderlayDrawing u={u} vectors={vectors} places={places} />}
+      {places.map((p) =>
+        p.key === 'ghost' ? (
+          <group key={p.key} position={p.at}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} renderOrder={-2}>
+              <planeGeometry args={[w, h]} />
+              <meshBasicMaterial color="#2563eb" transparent opacity={0.08} depthWrite={false} side={THREE.DoubleSide} />
+            </mesh>
+            <Line points={corners} color="#2563eb" lineWidth={2} depthTest={false} renderOrder={5} raycast={() => null} />
+          </group>
+        ) : (
+          selected && (
+            <Line key={p.key} points={corners} color={ghost ? '#93c5fd' : '#2563eb'} lineWidth={ghost ? 1 : 2} depthTest={false} renderOrder={5} raycast={() => null} />
+          )
+        ),
+      )}
     </group>
   )
 }
@@ -163,6 +199,14 @@ export function UnderlayLayer() {
   const plan = useEditorStore((s) => s.viewMode === 'planta')
   const selectedId = useEditorStore((s) => s.selectedUnderlayId)
   const first = useUnderlayTool((s) => s.first)
+  const dragged = useUnderlayTool((s) => s.dragged)
+  // Mover por pontos, second click pending: the base goes with the cursor.
+  const cursor = useEditorStore((s) => (first && s.activeToolId === 'underlay.move' ? s.snapCursor : null))
+  const ghostOf = (u: Underlay): Vec2 | null => {
+    if (u.id !== selectedId) return null
+    if (first && cursor) return [u.position[0] + cursor[0] - first[0], u.position[1] + cursor[1] - first[1]]
+    return dragged
+  }
   const activeY = levels.find((l) => l.id === activeLevelId)?.elevation ?? 0
 
   return (
@@ -171,14 +215,9 @@ export function UnderlayLayer() {
         if (!u.visible) return null
         if (plan && u.levelId !== activeLevelId) return null
         const y = levels.find((l) => l.id === u.levelId)?.elevation ?? 0
-        return <UnderlayPlane key={u.id} u={u} y={y} selected={u.id === selectedId} />
+        return <UnderlayPlane key={u.id} u={u} y={y} selected={u.id === selectedId} ghost={ghostOf(u)} />
       })}
-      {first && (
-        <mesh position={[first[0], activeY + 0.02, first[1]]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} renderOrder={6}>
-          <ringGeometry args={[0.06, 0.1, 24]} />
-          <meshBasicMaterial color="#f97316" depthTest={false} />
-        </mesh>
-      )}
+      {first && <PointDot position={[first[0], activeY + 0.02, first[1]]} color="#f97316" onTop />}
     </group>
   )
 }

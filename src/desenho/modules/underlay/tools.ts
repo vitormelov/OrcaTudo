@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { ToolDefinition } from '@/engine/types'
-import type { Vec2 } from '@/types'
+import type { Underlay, Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { scaleLabel, snapUsual } from '@/utils/pdf/scale'
 
@@ -18,6 +18,9 @@ interface Calibration {
 interface UnderlayToolState {
   first: Vec2 | null
   setFirst: (p: Vec2 | null) => void
+  /** Where the base being dragged will land */
+  dragged: Vec2 | null
+  setDragged: (p: Vec2 | null) => void
   /** Two points picked, waiting for the real length */
   calibration: Calibration | null
   setCalibration: (c: Calibration | null) => void
@@ -26,6 +29,8 @@ interface UnderlayToolState {
 export const useUnderlayTool = create<UnderlayToolState>((set) => ({
   first: null,
   setFirst: (first) => set({ first }),
+  dragged: null,
+  setDragged: (dragged) => set({ dragged }),
   calibration: null,
   setCalibration: (calibration) => set({ calibration }),
 }))
@@ -33,6 +38,31 @@ export const useUnderlayTool = create<UnderlayToolState>((set) => ({
 useEditorStore.subscribe((s, prev) => {
   if (s.activeToolId !== prev.activeToolId) useUnderlayTool.getState().setFirst(null)
 })
+
+/** The base of the active level under a point of the plan (the last one is on top). */
+export function underlayAt(p: Vec2): Underlay | null {
+  const s = useEditorStore.getState()
+  for (const u of [...s.underlays].reverse()) {
+    if (!u.visible || u.levelId !== s.activeLevelId) continue
+    const rot = (u.rotation * Math.PI) / 180
+    const x = p[0] - u.position[0]
+    const z = p[1] - u.position[1]
+    const across = Math.abs(x * Math.cos(rot) - z * Math.sin(rot))
+    const down = Math.abs(x * Math.sin(rot) + z * Math.cos(rot))
+    if (across <= (u.pixelWidth * u.metersPerPixel) / 2 && down <= (u.pixelHeight * u.metersPerPixel) / 2) return u
+  }
+  return null
+}
+
+export function setUnderlayLocked(id: string, locked: boolean) {
+  const s = useEditorStore.getState()
+  if (locked && s.activeToolId.startsWith('underlay.')) {
+    s.setActiveTool('select')
+    s.selectUnderlay(id)
+  }
+  s.updateUnderlay(id, { locked })
+  s.notify(locked ? 'PDF travado: não sai mais do lugar' : 'PDF destravado: arraste para mover')
+}
 
 function target() {
   const s = useEditorStore.getState()
@@ -42,13 +72,21 @@ function target() {
 export function startUnderlayTool(id: 'underlay.calibrate' | 'underlay.move') {
   const s = useEditorStore.getState()
   const u = target()
-  if (!u) return
+  if (!u || u.locked) return
   if (u.levelId !== s.activeLevelId) s.setActiveLevelId(u.levelId)
   s.setActiveTool(id)
   // Precise clicks need the plan view.
   if (s.viewMode !== 'planta') s.requestCamera('top')
   const sel = useEditorStore.getState()
   sel.selectUnderlay(u.id)
+}
+
+/** Mover: the PDF was clicked at this point, so it is already taken by it. */
+export function grabUnderlay(id: string, point: Vec2) {
+  const s = useEditorStore.getState()
+  s.setActiveTool('underlay.move')
+  s.selectUnderlay(id)
+  useUnderlayTool.getState().setFirst(point)
 }
 
 export const calibrateTool: ToolDefinition = {
@@ -110,8 +148,9 @@ export const moveUnderlayTool: ToolDefinition = {
     const dz = to[1] - st.first[1]
     st.setFirst(null)
     s.updateUnderlay(u.id, { position: [u.position[0] + dx, u.position[1] + dz] })
+    s.commitUnderlayMove(u.id, u.position)
     s.setActiveTool('select')
     s.selectUnderlay(u.id)
-    s.notify('Base movida')
+    s.notify('PDF movido · use Travar para ele não sair do lugar')
   },
 }

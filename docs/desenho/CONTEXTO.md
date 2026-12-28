@@ -149,6 +149,11 @@ PDF é 1 m no desenho. Tudo em `src/desenho/utils/pdf/`:
 - **Importar PDF** abre uma janela com a prévia (`PdfPreview.tsx`), a cor (colorido ou preto e
   branco), o pavimento e a escala. As cores da prévia e do desenho saem de `tone.ts`.
 - Só fotos e logotipos continuam como imagem. PDF escaneado não tem linhas: o site avisa.
+- Com o PDF selecionado (clique nele), arrastar move; pego por uma linha ou canto dele, esse
+  ponto encaixa no modelo. Um fantasma mostra onde ele vai ficar; só muda ao soltar.
+  O **Mover** da barra (`MV`) também leva o PDF: clique num ponto dele (quina de um pilar) e
+  depois no destino. **Travar** (`locked`) prende: cliques e arrastos passam por ele.
+  `Ctrl+Z` desfaz o movimento.
 - As bases ficam no IndexedDB do navegador (`quantifica-underlays`), não no desenho.
 
 ## O que falta

@@ -3,6 +3,7 @@ import type { ScreenProjector, SceneSnap } from '@/engine/snap'
 import type { Vec2 } from '@/types'
 import { useEditorStore } from '@/store/editorStore'
 import { useCopyTool } from '@/modules/copy'
+import { useUnderlayTool } from '@/modules/underlay/tools'
 
 /**
  * Trava de alinhamento (like Revit): when the cursor is almost level or plumb with the
@@ -28,6 +29,7 @@ export function axisReference(): Vec2 | null {
     const c = useCopyTool.getState()
     return c.phase === 'place' ? c.base : null
   }
+  if (s.activeToolId === 'underlay.move') return useUnderlayTool.getState().first
   if (s.activeToolId === 'measure') return s.measurePoints.length === 1 ? s.measurePoints[0] : null
   if (CHAIN.has(s.activeToolId)) return s.draftVertices.at(-1) ?? null
   return null

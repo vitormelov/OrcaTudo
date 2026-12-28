@@ -1,14 +1,14 @@
 import { useEditorStore } from '@/store/editorStore'
 import { NumberField } from '@/components/ui/fields'
 import { deleteUnderlayData } from '@/services/underlayImages'
-import { startUnderlayTool } from '@/modules/underlay/tools'
+import { setUnderlayLocked, startUnderlayTool } from '@/modules/underlay/tools'
 import { formatNumber } from '@/utils/format'
 import { metersPerPoint, scaleOf } from '@/utils/pdf/scale'
 
 const input =
   'mt-1 w-full rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-accent)]'
 const btn =
-  'rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-xs font-medium hover:border-[var(--color-accent)] hover:text-[var(--color-accent)]'
+  'rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2 py-1.5 text-xs font-medium hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] disabled:pointer-events-none disabled:opacity-40'
 
 /** Characteristics of the selected base (PDF/imagem). */
 export function UnderlayCard() {
@@ -30,34 +30,62 @@ export function UnderlayCard() {
       <p className="text-xs text-[var(--color-text-muted)]">
         Tamanho real: {formatNumber(w)} × {formatNumber(h)} m.{' '}
         {u.vectorKey ? 'Linhas de verdade, lidas do PDF: nítidas em qualquer zoom.' : 'Imagem (sem linhas para encaixar).'}{' '}
-        Fica de fundo para desenhar por cima: os cliques passam por ela.
+        {u.locked ? 'Travado: os cliques passam por ele.' : 'Arraste no desenho para mover.'}
       </p>
 
-      {u.inPoints && (
-        <label className="block text-xs font-medium text-[var(--color-text-muted)]">
-          Escala do PDF (1:)
-          <NumberField
-            min={1}
-            max={20000}
-            step={1}
-            value={Math.round(scaleOf(u.metersPerPixel) * 100) / 100}
-            onCommit={(n) => {
-              // Same value on screen: keep the exact scale behind the rounding.
-              if (n > 0 && Math.abs(n - scaleOf(u.metersPerPixel)) > 0.006) update(u.id, { metersPerPixel: metersPerPoint(n) })
-            }}
-            className={input}
-          />
-        </label>
-      )}
+      <button
+        type="button"
+        aria-pressed={!!u.locked}
+        className={`${btn} ${u.locked ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-accent)]' : ''}`}
+        onClick={() => setUnderlayLocked(u.id, !u.locked)}
+      >
+        {u.locked ? '🔒 Travado no lugar · clique para destravar' : '🔓 Travar no lugar'}
+      </button>
 
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className={btn} onClick={() => startUnderlayTool('underlay.calibrate')}>
-          Calibrar escala
-        </button>
-        <button type="button" className={btn} onClick={() => startUnderlayTool('underlay.move')}>
-          Mover
-        </button>
-      </div>
+      <fieldset disabled={!!u.locked} className={`flex min-w-0 flex-col gap-3 ${u.locked ? 'opacity-50' : ''}`}>
+        {u.inPoints && (
+          <label className="block text-xs font-medium text-[var(--color-text-muted)]">
+            Escala do PDF (1:)
+            <NumberField
+              min={1}
+              max={20000}
+              step={1}
+              value={Math.round(scaleOf(u.metersPerPixel) * 100) / 100}
+              onCommit={(n) => {
+                // Same value on screen: keep the exact scale behind the rounding.
+                if (n > 0 && Math.abs(n - scaleOf(u.metersPerPixel)) > 0.006) update(u.id, { metersPerPixel: metersPerPoint(n) })
+              }}
+              className={input}
+            />
+          </label>
+        )}
+
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className={btn} onClick={() => startUnderlayTool('underlay.calibrate')}>
+            Calibrar escala
+          </button>
+          <button type="button" className={btn} onClick={() => startUnderlayTool('underlay.move')}>
+            Mover por pontos
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block text-xs font-medium text-[var(--color-text-muted)]">
+            Rotação (°)
+            <NumberField min={-360} max={360} step={1} value={u.rotation} onCommit={(rotation) => update(u.id, { rotation })} className={input} />
+          </label>
+          <label className="block text-xs font-medium text-[var(--color-text-muted)]">
+            Pavimento
+            <select value={u.levelId} onChange={(e) => update(u.id, { levelId: e.target.value })} className={input}>
+              {levels.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </fieldset>
 
       <label className="block text-xs font-medium text-[var(--color-text-muted)]">
         Transparência ({Math.round((1 - u.opacity) * 100)}%)
@@ -84,29 +112,13 @@ export function UnderlayCard() {
         Preto e branco
       </label>
 
-      <div className="grid grid-cols-2 gap-2">
-        <label className="block text-xs font-medium text-[var(--color-text-muted)]">
-          Rotação (°)
-          <NumberField min={-360} max={360} step={1} value={u.rotation} onCommit={(rotation) => update(u.id, { rotation })} className={input} />
-        </label>
-        <label className="block text-xs font-medium text-[var(--color-text-muted)]">
-          Pavimento
-          <select value={u.levelId} onChange={(e) => update(u.id, { levelId: e.target.value })} className={input}>
-            {levels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
       <div className="flex gap-2">
         <button type="button" className={`${btn} flex-1`} onClick={() => update(u.id, { visible: !u.visible })}>
           {u.visible ? 'Ocultar' : 'Mostrar'}
         </button>
         <button
           type="button"
+          disabled={!!u.locked}
           className={`${btn} flex-1 hover:!border-red-500 hover:!text-red-600`}
           onClick={() => {
             if (!window.confirm(`Remover a base "${u.name}" do projeto?`)) return

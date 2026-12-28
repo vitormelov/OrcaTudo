@@ -4,6 +4,7 @@ import type { ToolDefinition } from '@/engine/types'
 import type { ElementRecord, Vec2 } from '@/types'
 import { useEditorStore, type NewElement } from '@/store/editorStore'
 import { createId } from '@/utils/id'
+import { startUnderlayTool } from '@/modules/underlay/tools'
 import { acceptDrawClick } from '@/utils/drawGuard'
 import { anchorOf, applyMove, isMovable, planMove, translateProps } from '@/modules/structure/connections'
 
@@ -179,10 +180,22 @@ export function startCopy(mode: CopyMode = useCopyTool.getState().phase ? useCop
     store.notify(
       `${mode === 'move' ? 'Mover' : 'Copiar'}: clique no ponto de partida (ex.: um ponto da viga, o centro ou um canto do pilar)`,
     )
+  } else if (mode === 'move' && store.underlays.some((u) => u.id === store.selectedUnderlayId && !u.locked)) {
+    // The selected PDF moves the same way: a point of it, then where that point goes.
+    resetCopy()
+    startUnderlayTool('underlay.move')
   } else {
     useCopyTool.setState({ phase: 'pick', ids: [], base: null })
     if (store.activeToolId !== 'select') store.setActiveTool('select')
   }
+}
+
+/** Mover with nothing picked yet: a click on a point of a PDF takes the PDF by that point. */
+export function canGrabUnderlay(): boolean {
+  const { phase, mode } = useCopyTool.getState()
+  if (phase !== 'pick' || mode !== 'move') return false
+  const s = useEditorStore.getState()
+  return !s.selectedIds.length && s.underlays.some((u) => u.visible && !u.locked && u.levelId === s.activeLevelId)
 }
 
 /** "Confirmar": what is selected now is what will be copied. */
