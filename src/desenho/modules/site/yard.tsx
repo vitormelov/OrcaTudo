@@ -61,6 +61,13 @@ const CODES = {
   coberturaEstac: '01.009.050',
 }
 
+/** Room each betoneira takes along the central */
+const MIXER_SPACE = 1.7
+const MAX_MIXERS = 10
+const mixersOf = (v: unknown) => Math.min(MAX_MIXERS, Math.max(1, Math.round(Number(v ?? 1)) || 1))
+/** Length of a central de concreto that fits its betoneiras side by side. */
+const lengthForMixers = (n: number) => Math.max(YARD_KINDS.central_concreto.width, Math.ceil((n * MIXER_SPACE + 0.4) * 2) / 2)
+
 export function getYardProps(el: ElementRecord) {
   const p = el.props
   const kind: YardKind = (p.kind as YardKind) in YARD_KINDS ? (p.kind as YardKind) : 'baia'
@@ -84,6 +91,7 @@ export function getYardProps(el: ElementRecord) {
     sx: turned ? depth : width,
     sz: turned ? width : depth,
     months: Math.max(1, Math.round(Number(p.months ?? 12))),
+    mixers: mixersOf(p.mixers),
     area: width * depth,
   }
 }
@@ -103,6 +111,7 @@ export function yardLabel(el: ElementRecord) {
     ].filter(Boolean)
     return `Estacionamento${m.covered ? ' coberto' : ''}${parts.length ? ' · ' + parts.join(', ') : ''}`
   }
+  if (m.kind === 'central_concreto' && m.mixers > 1) return `${YARD_KINDS[m.kind].label} · ${m.mixers} betoneiras`
   return YARD_KINDS[m.kind].label
 }
 
@@ -171,7 +180,11 @@ function YardMesh({ element, selected, ghost, onSelect }: ElementRenderProps) {
               <Telheiro w={w} d={d} height={roofH} ghost={ghost} />
               {m.kind === 'central_concreto' && (
                 <group position={[0, 0.08, 0]}>
-                  <Betoneira ghost={ghost} />
+                  {Array.from({ length: m.mixers }, (_, i) => (
+                    <group key={i} position={[(i - (m.mixers - 1) / 2) * Math.min(2, (w - 0.4) / m.mixers), 0, 0]}>
+                      <Betoneira ghost={ghost} />
+                    </group>
+                  ))}
                   <group position={[-w / 2 + 0.85, 0, d / 2 - 0.75]}>
                     <CementPallet ghost={ghost} />
                   </group>
@@ -261,8 +274,8 @@ export const yardModule: ElementModule = {
   type: 'yard',
   label: 'Área de apoio do canteiro',
   package: 'terreno',
-  defaultProps: { kind: 'baia', material: 'areia_media', position: [0, 0], rotation: '0', months: 12, pavement: 'brita', covered: 'nao', floor: 'contrapiso' },
-  stickyProps: ['material', 'months', 'pavement', 'covered', 'floor'],
+  defaultProps: { kind: 'baia', material: 'areia_media', position: [0, 0], rotation: '0', months: 12, pavement: 'brita', covered: 'nao', floor: 'contrapiso', mixers: 1 },
+  stickyProps: ['material', 'months', 'pavement', 'covered', 'floor', 'mixers'],
   defaultName: () => 'Área de apoio',
   create: ({ props, name, relations, placement }) => {
     const kind: YardKind = (props?.kind as YardKind) in YARD_KINDS ? (props?.kind as YardKind) : 'baia'
@@ -271,15 +284,21 @@ export const yardModule: ElementModule = {
       type: 'yard',
       name: name ?? preset.label,
       transform: { ...IDENTITY_TRANSFORM },
-      props: { ...yardModule.defaultProps, width: preset.width, depth: preset.depth, ...props },
+      props: { ...yardModule.defaultProps, width: kind === 'central_concreto' ? lengthForMixers(mixersOf(props?.mixers)) : preset.width, depth: preset.depth, ...props },
       relations: relations ?? {},
       placement: placement ?? { levelId: groundLevelId(), offset: 0 },
     }
   },
   adjustProps: (el, patch) => {
     const kind = patch.kind as YardKind | undefined
-    if (!kind || kind === el.props.kind || !(kind in YARD_KINDS)) return patch
-    return { width: YARD_KINDS[kind].width, depth: YARD_KINDS[kind].depth, ...patch }
+    const m = getYardProps(el)
+    if (!kind || kind === el.props.kind || !(kind in YARD_KINDS)) {
+      if (patch.mixers == null || m.kind !== 'central_concreto') return patch
+      // The telheiro follows the number of betoneiras, unless a longer one was chosen.
+      const fit = lengthForMixers(mixersOf(patch.mixers))
+      return { width: m.width === lengthForMixers(m.mixers) ? fit : Math.max(m.width, fit), ...patch }
+    }
+    return { width: kind === 'central_concreto' ? lengthForMixers(m.mixers) : YARD_KINDS[kind].width, depth: YARD_KINDS[kind].depth, ...patch }
   },
   geometry: (el) => {
     const m = getYardProps(el)
@@ -288,7 +307,7 @@ export const yardModule: ElementModule = {
   },
   quantify: (el, ctx) => {
     const m = getYardProps(el)
-    const name = yardLabel(el).toLowerCase()
+    const name = (m.kind === 'central_concreto' ? YARD_KINDS[m.kind].label : yardLabel(el)).toLowerCase()
     const line = (code: string, qty: number, reason: string) =>
       because(lineFromCatalog(ctx.catalog, code, qty, 'canteiro', el.id, el.type), reason)
     const floor = floorServices(m.floor, m.area, name).map((s) => line(s.code, s.quantity, s.reason))
@@ -305,7 +324,7 @@ export const yardModule: ElementModule = {
         return compactLines([
           { ...line(CODES.telheiro, m.area, `${name}: telheiro ${size}`)!, primary: true },
           ...floor,
-          line(CODES.betoneira, m.months, `betoneira 400 l por ${m.months} meses`),
+          line(CODES.betoneira, m.mixers * m.months, `${m.mixers} betoneira${m.mixers > 1 ? 's' : ''} 400 l × ${m.months} meses`),
         ])
       case 'central_forma':
         return compactLines([
@@ -360,6 +379,15 @@ export const yardModule: ElementModule = {
       type: 'select',
       options: Object.entries(SHED_FLOORS).map(([value, f]) => ({ value, label: f.label })),
       showIf: isKind('central_concreto', 'central_forma', 'central_armacao'),
+    },
+    {
+      key: 'mixers',
+      label: 'Quantidade de betoneiras',
+      type: 'number',
+      min: 1,
+      max: MAX_MIXERS,
+      step: 1,
+      showIf: isKind('central_concreto'),
     },
     { key: 'width', label: 'Comprimento', type: 'number', unit: 'm', min: 1, max: 100, step: 0.5 },
     { key: 'depth', label: 'Largura', type: 'number', unit: 'm', min: 1, max: 20, step: 0.5 },
